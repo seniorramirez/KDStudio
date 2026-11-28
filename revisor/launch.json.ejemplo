@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "revisor",
+      "runtimeExecutable": "/opt/homebrew/bin/python3.12",
+      "runtimeArgs": ["revisor/revisor.py", "--reel", "<ruta de la carpeta del reel>", "--sin-abrir"],
+      "port": 8770
+    }
+  ]
+}

@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisor de fotogramas</title>
+<style>
+  :root { --bg:#0e1014; --panel:#161920; --panel2:#1d212b; --linea:#2a303c; --texto:#e9ecf2; --mute:#8b93a3; --acento:#3b9eff;
+    --marca:#ff3b30; --ok:#2fbf71; --amar:#f5c542; --sub:#6c8cff; --graf:#22b5c9; --esc:#b07cff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:var(--bg); color:var(--texto); font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { background:var(--panel2); border:1px solid var(--linea); border-radius:8px; padding:6px 10px; cursor:pointer; }
+  button:hover { border-color:#3d4556; } button.on { background:var(--acento); border-color:var(--acento); color:#fff; }
+  button.pri { background:var(--acento); border-color:var(--acento); color:#fff; font-weight:600; }
+  select, input[type=number], textarea { background:var(--panel2); border:1px solid var(--linea); border-radius:8px; padding:6px 8px; }
+  kbd { font:11px ui-monospace, monospace; background:#262b36; border:1px solid #333a48; border-radius:4px; padding:0 4px; color:var(--mute); }
+  .app { display:grid; grid-template-rows:auto 1fr auto; height:100vh; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid var(--linea); background:var(--panel); }
+  header h1 { font-size:15px; font-weight:700; } header .sub { color:var(--mute); font-size:13px; }
+  header .esp { flex:1; }
+  main { display:grid; grid-template-columns:1fr 380px; min-height:0; }
+  .escenario { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px; min-height:0; }
+  .visores { display:flex; gap:14px; align-items:flex-start; justify-content:center; height:calc(100% - 52px); min-height:0; }
+  .visor { position:relative; height:100%; aspect-ratio:9/16; background:#000; border-radius:10px; overflow:hidden; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .visor video, .visor img, .visor canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .visor canvas { cursor:crosshair; }
+  .visor .rot { position:absolute; left:8px; top:8px; background:rgba(0,0,0,.65); padding:2px 8px; border-radius:6px; font:12px ui-monospace, monospace; z-index:3; }
+  .controles { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .reloj { font:13px ui-monospace, monospace; background:var(--panel2); border:1px solid var(--linea); border-radius:8px; padding:6px 10px; min-width:230px; text-align:center; }
+  aside { border-left:1px solid var(--linea); background:var(--panel); display:flex; flex-direction:column; min-height:0; }
+  .tabs { display:flex; border-bottom:1px solid var(--linea); }
+  .tabs button { flex:1; border:0; border-radius:0; background:transparent; padding:10px 6px; color:var(--mute); border-bottom:2px solid transparent; }
+  .tabs button.on { color:var(--texto); border-bottom-color:var(--acento); background:transparent; }
+  .tab { display:none; padding:14px; overflow:auto; flex:1; } .tab.on { display:block; }
+  .cx h3 { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:12px 0 6px; } .cx h3:first-child { margin-top:0; }
+  .chip { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; margin:0 4px 4px 0; border:1px solid var(--linea); }
+  .item { background:var(--panel2); border:1px solid var(--linea); border-radius:8px; padding:8px 10px; margin-bottom:6px; font-size:13px; }
+  .item small { color:var(--mute); }
+  .herr { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .fila { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .fila label { display:flex; gap:5px; align-items:center; cursor:pointer; }
+  textarea { width:100%; min-height:110px; resize:vertical; }
+  .nota { display:grid; grid-template-columns:64px 1fr; gap:10px; background:var(--panel2); border:1px solid var(--linea); border-radius:10px; padding:8px; margin-bottom:8px; }
+  .nota img { width:64px; border-radius:6px; cursor:pointer; }
+  .nota.hecha { opacity:.55; } .nota .acc { display:flex; gap:4px; margin-top:6px; } .nota .acc button { padding:3px 8px; font-size:12px; }
+  .estado { font-size:11px; font-weight:700; letter-spacing:.06em; } .estado.pendiente { color:var(--amar); } .estado.hecha { color:var(--ok); }
+  .tl { border-top:1px solid var(--linea); background:var(--panel); padding:8px 16px 12px; }
+  .tl-cab { display:flex; gap:12px; align-items:center; margin-bottom:6px; color:var(--mute); font-size:12px; }
+  .tl-scroll { overflow-x:auto; overflow-y:hidden; }
+  .tl-in { position:relative; min-width:100%; }
+  .pista { position:relative; height:22px; margin-bottom:3px; background:#12151b; border-radius:4px; }
+  .pista .nom { position:sticky; left:0; z-index:2; display:inline-block; font-size:10px; color:var(--mute); padding:3px 6px; background:#12151bcc; border-radius:4px; }
+  .pista.tira { height:64px; display:flex; overflow:hidden; }
+  .pista.tira img { height:64px; flex:none; object-fit:cover; opacity:.9; }
+  .bloque { position:absolute; top:2px; bottom:2px; border-radius:4px; font-size:10px; line-height:18px; padding:0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:#fff; }
+  .b-sub { background:#6c8cff55; border:1px solid #6c8cff; } .b-sub.clave { background:#6c8cffaa; }
+  .b-graf { background:#22b5c955; border:1px solid #22b5c9; } .b-esc { background:#b07cff55; border:1px solid #b07cff; }
+  .b-nota { background:#ff3b30; border-radius:3px; min-width:4px; } .b-nota.hecha { background:var(--ok); }
+  .b-rango { position:absolute; top:0; bottom:0; background:#f5c54222; border-left:2px solid var(--amar); border-right:2px solid var(--amar); pointer-events:none; }
+  .cabezal { position:absolute; top:0; bottom:0; width:2px; background:var(--amar); pointer-events:none; z-index:5; }
+  .regla { position:relative; height:16px; font:10px ui-monospace, monospace; color:var(--mute); cursor:pointer; }
+  .regla span { position:absolute; top:0; border-left:1px solid #333a48; padding-left:3px; height:16px; }
+  .vacio { color:var(--mute); font-size:13px; }
+  .aviso { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ok); color:#06130b; padding:8px 16px; border-radius:8px; font-weight:600; opacity:0; transition:opacity .2s; z-index:20; }
+  .ayuda { color:var(--mute); font-size:12px; line-height:1.8; }
+  @media (max-width: 1000px) {
+    .app { height:auto; min-height:100vh; }
+    header { flex-wrap:wrap; }
+    main { grid-template-columns:1fr; }
+    .visores { height:62vh; }
+    aside { border-left:0; border-top:1px solid var(--linea); min-height:420px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><h1 id="titulo">Revisor de fotogramas</h1><div class="sub" id="subtitulo">cargando…</div></div>
+    <div class="esp"></div>
+    <label class="sub">Versión <select id="selVersion"></select></label>
+    <label class="sub"><input type="checkbox" id="chkGuias"> guías (cara y gráficos)</label>
+  </header>
+
+  <main>
+    <section class="escenario">
+      <div class="visores">
+        <div class="visor" id="visorA">
+          <video id="vid" preload="auto" playsinline></video>
+          <img id="img" alt="">
+          <canvas id="lienzo" width="1080" height="1920"></canvas>
+          <div class="rot" id="rotA">A</div>
+        </div>
+        <div class="visor" id="visorB" style="display:none">
+          <img id="imgB" alt="">
+          <div class="rot" id="rotB">B</div>
+        </div>
+      </div>
+      <div class="controles">
+        <button id="bInicio" title="Inicio (Home)">⏮</button>
+        <button id="bMenos10" title="−10 fotogramas (Shift+←)">−10</button>
+        <button id="bMenos1" title="−1 fotograma (←)">◀︎</button>
+        <button id="bPlay" title="Reproducir / pausa (Espacio)">▶︎</button>
+        <button id="bMas1" title="+1 fotograma (→)">▶︎|</button>
+        <button id="bMas10" title="+10 fotogramas (Shift+→)">+10</button>
+        <button id="bFin" title="Final (End)">⏭</button>
+        <div class="reloj" id="reloj">f 0 · 0.000 s</div>
+        <label class="sub">ir a <input type="number" id="irSeg" step="0.01" min="0" style="width:80px"> s</label>
+      </div>
+    </section>
+
+    <aside>
+      <div class="tabs">
+        <button data-tab="contexto" class="on">Contexto</button>
+        <button data-tab="nota">Nueva nota</button>
+        <button data-tab="notas">Notas <span id="nNotas"></span></button>
+        <button data-tab="comparar">Comparar</button>
+      </div>
+      <div class="tab on cx" id="tab-contexto"></div>
+      <div class="tab" id="tab-nota">
+        <div class="herr">
+          <button data-h="caja" title="Recuadro (B)">▭ Caja</button>
+          <button data-h="flecha" title="Flecha (F)">↗ Flecha</button>
+          <button data-h="punto" title="Punto (P)">● Punto</button>
+          <button id="bDeshacer" title="Deshacer (Cmd/Ctrl+Z)">↶</button>
+          <button id="bLimpiar">Limpiar</button>
+        </div>
+        <div class="fila" style="color:var(--mute);font-size:12px">Dibuja sobre el fotograma. Las marcas se guardan con la nota.</div>
+        <h3 style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:10px 0 6px">¿Hasta dónde llega el cambio?</h3>
+        <div class="fila">
+          <label><input type="radio" name="alc" value="fotograma" checked> Solo este fotograma</label>
+          <label><input type="radio" name="alc" value="tramo"> Un tramo</label>
+          <label><input type="radio" name="alc" value="todo"> Todo el reel</label>
+        </div>
+        <div class="fila" id="filaRango">
+          <button id="bIn" title="Inicio del tramo = ahora (I)">Inicio = ahora</button>
+          <button id="bOut" title="Fin del tramo = ahora (O)">Fin = ahora</button>
+          <span id="txtRango" class="sub" style="color:var(--mute)">sin tramo</span>
+        </div>
+        <textarea id="txtNota" placeholder="¿Qué hay que cambiar? Ej.: «sube este texto 40 px», «cambia esta foto por una de quirófano», «aquí corta 0,2 s antes»…"></textarea>
+        <div class="fila" style="margin-top:10px"><button class="pri" id="bGuardar">Guardar nota <kbd>⌘↵</kbd></button><span class="sub" id="txtFoto" style="color:var(--mute)"></span></div>
+      </div>
+      <div class="tab" id="tab-notas">
+        <div class="fila"><label><input type="checkbox" id="chkHechas"> ver también las hechas</label></div>
+        <div id="listaNotas"></div>
+      </div>
+      <div class="tab" id="tab-comparar">
+        <div class="fila"><label>Versión B <select id="selB"><option value="">— ninguna —</option></select></label></div>
+        <p class="ayuda">Enseña la versión B en el mismo segundo, al lado de la A. Útil para ver qué cambió entre la v2 y la v3.</p>
+      </div>
+      <div class="ayuda" style="padding:10px 14px;border-top:1px solid var(--linea)">
+        <kbd>←</kbd><kbd>→</kbd> fotograma · <kbd>⇧</kbd>+flechas ±10 · <kbd>Espacio</kbd> play · <kbd>I</kbd>/<kbd>O</kbd> tramo · <kbd>B</kbd> caja · <kbd>F</kbd> flecha · <kbd>P</kbd> punto · <kbd>Esc</kbd> soltar
+      </div>
+    </aside>
+  </main>
+
+  <section class="tl">
+    <div class="tl-cab"><span>Línea de tiempo · clic para ir · <kbd>⇧</kbd>+arrastrar en la regla = tramo</span><span style="flex:1"></span>
+      <label>zoom <input type="range" id="zoom" min="1" max="8" step="0.5" value="1"></label></div>
+    <div class="tl-scroll" id="tlScroll"><div class="tl-in" id="tlIn">
+      <div class="regla" id="regla"></div>
+      <div class="pista tira" id="pTira"></div>
+      <div class="pista" id="pSub"><span class="nom">subtítulos</span></div>
+      <div class="pista" id="pGraf"><span class="nom">gráficos</span></div>
+      <div class="pista" id="pEsc"><span class="nom">escenas</span></div>
+      <div class="pista" id="pNotas"><span class="nom">notas</span></div>
+      <div class="cabezal" id="cabezal"></div>
+      <div class="b-rango" id="bRango" style="display:none"></div>
+    </div></div>
+  </section>
+</div>
+<div class="aviso" id="aviso"></div>
+
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const S = { info: null, v: null, vB: '', fps: 60, nf: 1, dur: 1, f: 0, playing: false, rango: null, formas: [], herr: null, borr: null };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const vid = $('#vid'), img = $('#img'), lz = $('#lienzo'), ctx = lz.getContext('2d');
+const aviso = (t, color) => { const a = $('#aviso'); a.textContent = t; a.style.background = color || 'var(--ok)'; a.style.opacity = 1; clearTimeout(aviso.k); aviso.k = setTimeout(() => (a.style.opacity = 0), 1800); };
+const tDe = (f) => f / S.fps, fDe = (t) => Math.max(0, Math.min(S.nf - 1, Math.round(t * S.fps)));
+const enT = (lista, t) => lista.filter((x) => x.t0 != null && t >= x.t0 && t < x.t1);
+
+async function cargar() {
+  S.info = await (await fetch('/api/info')).json();
+  $('#titulo').textContent = S.info.titulo || S.info.reel;
+  $('#subtitulo').textContent = `${S.info.cliente || ''} · ${S.info.reel}`;
+  const sel = $('#selVersion'), selB = $('#selB');
+  sel.innerHTML = S.info.versiones.map((v) => `<option value="${esc(v.nombre)}">${esc(v.nombre)} · ${v.modificado}</option>`).join('');
+  selB.innerHTML = '<option value="">— ninguna —</option>' + S.info.versiones.map((v) => `<option value="${esc(v.nombre)}">${esc(v.nombre)}</option>`).join('');
+  sel.value = S.info.versiones[S.info.versiones.length - 1].nombre;
+  await ponVersion(sel.value);
+}
+
+async function ponVersion(nombre) {
+  const v = S.info.versiones.find((x) => x.nombre === nombre); S.v = v;
+  S.fps = v.fps; S.nf = v.fotogramas; S.dur = v.dur;
+  // Reproducir solo se activa cuando TODO está listo (copia para reproducir + tira): así nada para el vídeo a medio arrancar
+  if (S.playing) pausa();
+  S.listo = false; $('#bPlay').disabled = true; $('#bPlay').title = 'Preparando…';
+  $('#rotA').textContent = 'A · ' + nombre.replace(/^FINAL - /, '').replace(/\.mp4$/, '');
+  ir(Math.min(S.f, S.nf - 1));
+  const copia = fetch('/api/preparar?v=' + encodeURIComponent(nombre)).then(() => {     // copia ligera para reproducir (Safari)
+    if (S.v !== v) return; vid.src = '/video?v=' + encodeURIComponent(nombre); vid.load(); });
+  await Promise.all([copia, pintaTira()]);
+  if (S.v !== v) return;
+  pintaPistas(); refresca();
+  S.listo = true; $('#bPlay').disabled = false; $('#bPlay').title = 'Reproducir / pausa (Espacio)';
+}
+
+// ---------- fotograma exacto (ffmpeg) y vídeo para reproducir
+function ir(f) {
+  S.f = Math.max(0, Math.min(S.nf - 1, f));
+  if (S.playing) pausa();
+  img.style.display = 'block';
+  img.src = `/fotograma?v=${encodeURIComponent(S.v.nombre)}&f=${S.f}&w=1080`;
+  [1, 2, 3, -1].forEach((d) => { const g = new Image(); g.src = `/fotograma?v=${encodeURIComponent(S.v.nombre)}&f=${Math.max(0, Math.min(S.nf - 1, S.f + d))}&w=1080`; });
+  if (Math.abs(vid.currentTime - (S.f + 0.5) / S.fps) > 0.5 / S.fps) vid.currentTime = (S.f + 0.5) / S.fps;
+  if (S.vB) { const vb = S.info.versiones.find((x) => x.nombre === S.vB); const fb = Math.max(0, Math.min(vb.fotogramas - 1, Math.round(tDe(S.f) * vb.fps)));
+    $('#imgB').src = `/fotograma?v=${encodeURIComponent(S.vB)}&f=${fb}&w=1080`; }
+  refresca();
+}
+function play() {
+  if (!S.listo) { aviso('Un momento: preparando el vídeo…', '#f5c542'); return; }
+  S.playing = true; $('#bPlay').textContent = '❚❚';
+  try { vid.currentTime = (S.f + 0.5) / S.fps; } catch (e) {}
+  const p = vid.play();
+  const arranca = () => { img.style.display = 'none'; bucle(); };
+  registro('clic en reproducir');
+  if (p && p.then) p.then(arranca).catch((e) => { registro('play() rechazado: ' + (e && (e.name + ' ' + e.message))); S.playing = false; $('#bPlay').textContent = '▶︎'; img.style.display = 'block';
+    aviso('El navegador no pudo reproducir el vídeo: ' + (e && e.message || e), '#ff3b30'); });
+  else arranca();
+}
+const DEPURAR = new URLSearchParams(location.search).has('depurar');      // http://127.0.0.1:8770/?depurar → trabajo/revision/registro.log
+const registro = (m) => { if (!DEPURAR) return; try { fetch('/api/registro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ m }) }); } catch (e) {} };
+['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended', 'abort', 'emptied']
+  .forEach((ev) => vid.addEventListener(ev, () => registro(`video ${ev} t=${vid.currentTime.toFixed(3)} rs=${vid.readyState} ns=${vid.networkState} src=${(vid.currentSrc || '').slice(-40)}`)));
+vid.addEventListener('error', () => registro(`video ERROR code=${vid.error && vid.error.code} msg=${vid.error && vid.error.message}`));
+addEventListener('error', (e) => registro(`JS ERROR ${e.message} @${e.lineno}:${e.colno}`));
+addEventListener('unhandledrejection', (e) => registro(`PROMESA ${e.reason && (e.reason.message || e.reason)}`));
+registro('página cargada · ' + navigator.userAgent);
+vid.addEventListener('error', () => aviso('No se pudo cargar el vídeo (' + (vid.error && vid.error.code) + '). Prueba a recargar.', '#ff3b30'));
+function pausa() { S.playing = false; vid.pause(); $('#bPlay').textContent = '▶︎'; }
+function bucle() { if (!S.playing) return; S.f = fDe(vid.currentTime); refresca(); if (vid.ended) { pausa(); ir(S.nf - 1); return; } requestAnimationFrame(bucle); }
+vid.addEventListener('pause', () => { if (S.playing) { S.playing = false; $('#bPlay').textContent = '▶︎'; ir(fDe(vid.currentTime)); } });
+
+function refresca() {
+  const t = tDe(S.f);
+  $('#reloj').textContent = `f ${S.f} / ${S.nf - 1} · ${t.toFixed(3)} s · ${S.fps} fps`;
+  const x = (t / S.dur) * $('#tlIn').offsetWidth; $('#cabezal').style.left = x + 'px';
+  const sc = $('#tlScroll'); if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - 20) sc.scrollLeft = x - sc.clientWidth / 2;
+  pintaContexto(); dibuja();
+}
+
+// ---------- contexto del instante
+function contexto(t) {
+  const I = S.info, oculto = (I.ocultar_subs || []).some(([a, b]) => t >= a && t < b);
+  const sub = enT(I.subtitulos, t)[0], pal = enT(I.palabras, t)[0];
+  return { subtitulo: sub ? sub.texto : null, subtitulo_oculto: !!(sub && oculto), clave: sub ? !!sub.clave : false, palabra: pal ? pal.w : null,
+    graficos: enT(I.graficos, t).map((g) => ({ id: g.id, tipo: g.tipo, texto: g.texto, t0: g.t0, t1: g.t1, caja: g.caja })),
+    escenas: enT(I.escenas, t).map((e) => ({ escena: e.escena, tipo: e.tipo, texto: e.texto, t0: e.t0, t1: e.t1 })), cara: I.cara };
+}
+function pintaContexto() {
+  const t = tDe(S.f), c = contexto(t), I = S.info;
+  const ns = I.notas.filter((n) => n.estado !== 'borrada' && n.version === S.v.nombre && (n.alcance === 'todo' || (n.alcance === 'fotograma' ? n.fotograma === S.f : t >= n.rango[0] && t <= n.rango[1])));
+  $('#tab-contexto').innerHTML = `
+    <h3>Ahora</h3><div class="item"><b>${t.toFixed(3)} s</b> · fotograma ${S.f}<br><small>${esc(S.v.nombre)} · ${S.v.ancho}×${S.v.alto}</small></div>
+    <h3>Se dice</h3><div class="item">${c.palabra ? '«' + esc(c.palabra) + '»' : '<span class="vacio">silencio</span>'}</div>
+    <h3>Subtítulo</h3><div class="item">${c.subtitulo ? (c.clave ? '<b>' : '') + esc(c.subtitulo) + (c.clave ? '</b> <span class="chip">clave</span>' : '') + (c.subtitulo_oculto ? ' <span class="chip">oculto por un gráfico</span>' : '') : '<span class="vacio">ninguno</span>'}</div>
+    <h3>Gráficos (montaje)</h3>${c.graficos.length ? c.graficos.map((g) => `<div class="item"><span class="chip" style="border-color:var(--graf)">${esc(g.tipo)}</span><b>${esc(g.id)}</b><br>${esc(g.texto || '')}<br><small>${(+g.t0).toFixed(2)}–${(+g.t1).toFixed(2)} s</small></div>`).join('') : '<div class="vacio">ninguno</div>'}
+    <h3>Escenas propias</h3>${c.escenas.length ? c.escenas.map((e) => `<div class="item"><span class="chip" style="border-color:var(--esc)">${esc(e.escena)}</span>${esc(e.texto || e.tipo || '')}<br><small>${(+e.t0).toFixed(2)}–${(+e.t1).toFixed(2)} s</small></div>`).join('') : '<div class="vacio">ninguna</div>'}
+    <h3>Notas que afectan a este fotograma</h3>${ns.length ? ns.map((n) => `<div class="item"><b>#${n.id}</b> <span class="estado ${n.estado}">${n.estado}</span><br>${esc(n.texto)}</div>`).join('') : '<div class="vacio">ninguna</div>'}`;
+}
+
+// ---------- dibujo sobre el fotograma (coordenadas 0-1)
+function dibuja() {
+  ctx.clearRect(0, 0, 1080, 1920);
+  if ($('#chkGuias').checked) {
+    const c = S.info.cara; if (c) { ctx.strokeStyle = '#ff3b3088'; ctx.setLineDash([12, 10]); ctx.lineWidth = 3; ctx.strokeRect(c[0] ?? c.x, c[1] ?? c.y, (c[2] ?? c.w) - (Array.isArray(c) ? c[0] : 0), (c[3] ?? c.h) - (Array.isArray(c) ? c[1] : 0)); }
+    contexto(tDe(S.f)).graficos.forEach((g) => { if (!g.caja) return; const [x0, y0, x1, y1] = g.caja; ctx.strokeStyle = '#22b5c9'; ctx.setLineDash([8, 6]); ctx.lineWidth = 3;
+      ctx.strokeRect(x0 * 1080, y0 * 1920, (x1 - x0) * 1080, (y1 - y0) * 1920); ctx.fillStyle = '#22b5c9'; ctx.font = '600 26px sans-serif'; ctx.fillText(g.id, x0 * 1080 + 6, y0 * 1920 - 8); });
+    ctx.setLineDash([]);
+  }
+  const todas = S.borr ? [...S.formas, S.borr] : S.formas;
+  todas.forEach((fo, i) => formaEn(ctx, fo, i + 1, 1080, 1920));
+}
+function formaEn(c, fo, n, W, H) {
+  c.save(); c.strokeStyle = '#ff3b30'; c.fillStyle = '#ff3b30'; c.lineWidth = 6; c.lineCap = 'round';
+  const [a, b, d, e] = fo.c;
+  if (fo.tipo === 'caja') { c.fillStyle = '#ff3b3022'; c.fillRect(a * W, b * H, d * W, e * H); c.strokeRect(a * W, b * H, d * W, e * H); etq(c, n, a * W, b * H); }
+  if (fo.tipo === 'flecha') { const x1 = a * W, y1 = b * H, x2 = d * W, y2 = e * H, an = Math.atan2(y2 - y1, x2 - x1);
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.beginPath(); c.moveTo(x2, y2);
+    c.lineTo(x2 - 34 * Math.cos(an - .45), y2 - 34 * Math.sin(an - .45)); c.lineTo(x2 - 34 * Math.cos(an + .45), y2 - 34 * Math.sin(an + .45)); c.closePath(); c.fill(); etq(c, n, x1, y1); }
+  if (fo.tipo === 'punto') { c.beginPath(); c.arc(a * W, b * H, 26, 0, Math.PI * 2); c.lineWidth = 6; c.stroke(); etq(c, n, a * W + 20, b * H - 20); }
+  c.restore();
+}
+function etq(c, n, x, y) { c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(x, y, 22, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = '700 26px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x, y + 1); }
+function posEn(ev) { const r = lz.getBoundingClientRect(), k = Math.min(r.width / 1080, r.height / 1920), w = 1080 * k, h = 1920 * k, ox = (r.width - w) / 2, oy = (r.height - h) / 2;
+  return [Math.max(0, Math.min(1, (ev.clientX - r.left - ox) / w)), Math.max(0, Math.min(1, (ev.clientY - r.top - oy) / h))]; }
+lz.addEventListener('pointerdown', (ev) => { if (!S.herr) return; if (S.playing) pausa(); const [x, y] = posEn(ev); lz.setPointerCapture(ev.pointerId);
+  if (S.herr === 'punto') { S.formas.push({ tipo: 'punto', c: [x, y] }); dibuja(); return; }
+  S.borr = { tipo: S.herr, c: S.herr === 'caja' ? [x, y, 0, 0] : [x, y, x, y], x0: x, y0: y }; });
+lz.addEventListener('pointermove', (ev) => { if (!S.borr) return; const [x, y] = posEn(ev), b = S.borr;
+  b.c = b.tipo === 'caja' ? [Math.min(b.x0, x), Math.min(b.y0, y), Math.abs(x - b.x0), Math.abs(y - b.y0)] : [b.x0, b.y0, x, y]; dibuja(); });
+lz.addEventListener('pointerup', () => { if (!S.borr) return; const b = S.borr; S.borr = null;
+  const ok = b.tipo === 'caja' ? b.c[2] > 0.01 && b.c[3] > 0.005 : Math.hypot(b.c[2] - b.c[0], b.c[3] - b.c[1]) > 0.02;
+  if (ok) S.formas.push({ tipo: b.tipo, c: b.c.map((v) => +v.toFixed(4)) }); dibuja(); pestana('nota'); });
+function herramienta(h) { S.herr = S.herr === h ? null : h; $$('[data-h]').forEach((b) => b.classList.toggle('on', b.dataset.h === S.herr)); lz.style.pointerEvents = S.herr ? 'auto' : 'none'; if (S.herr) pestana('nota'); }
+lz.style.pointerEvents = 'none';
+
+// ---------- línea de tiempo
+async function pintaTira() {
+  const cada = Math.max(1, Math.round(S.fps / 4)); const r = await (await fetch(`/tira?v=${encodeURIComponent(S.v.nombre)}&cada=${cada}`)).json();
+  const p = $('#pTira'); p.innerHTML = ''; const n = r.n || 0;
+  for (let i = 0; i < n; i++) { const im = document.createElement('img'); im.loading = 'lazy'; im.src = `/tira/img?v=${encodeURIComponent(S.v.nombre)}&cada=${cada}&i=${i}`;
+    im.style.width = (100 / n) + '%'; p.appendChild(im); }
+}
+function bloque(pista, x, clase, texto, titulo) {
+  const d = document.createElement('div'); d.className = 'bloque ' + clase; d.style.left = (x.t0 / S.dur * 100) + '%';
+  d.style.width = Math.max(0.25, (x.t1 - x.t0) / S.dur * 100) + '%'; d.textContent = texto || ''; d.title = titulo || texto || '';
+  d.onclick = (ev) => { ev.stopPropagation(); ir(fDe(x.t0 + 0.0001)); }; pista.appendChild(d);
+}
+function pintaPistas() {
+  const I = S.info; ['#pSub', '#pGraf', '#pEsc', '#pNotas'].forEach((s) => $$(s + ' .bloque').forEach((b) => b.remove()));
+  I.subtitulos.forEach((s) => bloque($('#pSub'), s, 'b-sub' + (s.clave ? ' clave' : ''), s.texto));
+  I.graficos.forEach((g) => bloque($('#pGraf'), g, 'b-graf', `${g.id} · ${g.texto || g.tipo}`));
+  I.escenas.forEach((e) => bloque($('#pEsc'), e, 'b-esc', `${e.escena} · ${e.texto || e.tipo}`));
+  I.notas.filter((n) => n.estado !== 'borrada' && n.version === S.v.nombre).forEach((n) => {
+    const x = n.alcance === 'todo' ? { t0: 0, t1: S.dur } : n.alcance === 'tramo' ? { t0: n.rango[0], t1: n.rango[1] } : { t0: n.t, t1: n.t + 1 / S.fps };
+    bloque($('#pNotas'), x, 'b-nota' + (n.estado === 'hecha' ? ' hecha' : ''), '#' + n.id, `#${n.id} · ${n.texto}`); });
+  const R = $('#regla'); R.innerHTML = ''; const paso = S.dur > 40 ? 5 : S.dur > 15 ? 2 : 1;
+  for (let s = 0; s <= S.dur; s += paso) { const sp = document.createElement('span'); sp.style.left = (s / S.dur * 100) + '%'; sp.textContent = s + 's'; R.appendChild(sp); }
+  $('#nNotas').textContent = '(' + I.notas.filter((n) => n.estado === 'pendiente').length + ')';
+  pintaNotas(); pintaRango();
+}
+const tDeX = (ev) => { const r = $('#tlIn').getBoundingClientRect(); return Math.max(0, Math.min(S.dur, (ev.clientX - r.left) / r.width * S.dur)); };
+$('#tlIn').addEventListener('click', (ev) => { if (!ev.shiftKey) ir(fDe(tDeX(ev))); });
+$('#regla').addEventListener('pointerdown', (ev) => { if (!ev.shiftKey) return; const t0 = tDeX(ev); S.rango = [t0, t0];
+  const mv = (e2) => { S.rango = [Math.min(t0, tDeX(e2)), Math.max(t0, tDeX(e2))]; pintaRango(); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); marcaAlcance('tramo'); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); });
+function pintaRango() { const b = $('#bRango'); if (!S.rango) { b.style.display = 'none'; $('#txtRango').textContent = 'sin tramo'; return; }
+  b.style.display = 'block'; b.style.left = (S.rango[0] / S.dur * 100) + '%'; b.style.width = ((S.rango[1] - S.rango[0]) / S.dur * 100) + '%';
+  $('#txtRango').textContent = `${S.rango[0].toFixed(2)} – ${S.rango[1].toFixed(2)} s`; }
+const marcaAlcance = (a) => { $$('input[name=alc]').forEach((r) => (r.checked = r.value === a)); };
+$('#zoom').addEventListener('input', (e) => { $('#tlIn').style.width = (e.target.value * 100) + '%'; refresca(); });
+
+// ---------- notas
+function pestana(n) { $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === n)); $$('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + n)); }
+$$('.tabs button').forEach((b) => (b.onclick = () => pestana(b.dataset.tab)));
+async function captura() {
+  await new Promise((r) => (img.complete && img.naturalWidth ? r() : img.addEventListener('load', r, { once: true })));
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const k = c.getContext('2d');
+  k.drawImage(img, 0, 0, 1080, 1920); S.formas.forEach((fo, i) => formaEn(k, fo, i + 1, 1080, 1920)); return c.toDataURL('image/jpeg', 0.88);
+}
+async function guardar() {
+  const texto = $('#txtNota').value.trim(); if (!texto) { aviso('Escribe qué hay que cambiar', '#f5c542'); $('#txtNota').focus(); return; }
+  const alcance = $('input[name=alc]:checked').value; const t = tDe(S.f);
+  if (alcance === 'tramo' && !S.rango) { aviso('Marca el tramo: botones Inicio/Fin o I y O', '#f5c542'); return; }
+  const cuerpo = { version: S.v.nombre, fotograma: S.f, alcance, rango: alcance === 'tramo' ? S.rango : alcance === 'todo' ? [0, S.dur] : [t, t],
+    texto, formas: S.formas, contexto: contexto(t), captura: await captura() };
+  const r = await fetch('/api/nota', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+  const n = await r.json(); if (n.error) { aviso(n.error, '#ff3b30'); return; }
+  S.info.notas.push(n); S.formas = []; $('#txtNota').value = ''; herramienta(null); pintaPistas(); refresca(); aviso(`Nota #${n.id} guardada`);
+}
+function pintaNotas() {
+  const ver = $('#chkHechas').checked, ns = S.info.notas.filter((n) => n.estado !== 'borrada' && (ver || n.estado === 'pendiente')).slice().reverse();
+  $('#listaNotas').innerHTML = ns.length ? ns.map((n) => `<div class="nota ${n.estado}">
+      <img src="/captura?n=${n.captura}&k=${n.id}" data-ir="${n.id}" title="Ir a este fotograma">
+      <div><div><b>#${n.id}</b> <span class="estado ${n.estado}">${n.estado.toUpperCase()}</span></div>
+        <small style="color:var(--mute)">${esc(n.version.replace(/^FINAL - /, ''))} · f${n.fotograma} · ${n.t.toFixed(2)} s · ${n.alcance === 'tramo' ? n.rango[0].toFixed(2) + '–' + n.rango[1].toFixed(2) + ' s' : n.alcance}</small>
+        <div style="margin-top:4px">${esc(n.texto)}</div>
+        <div class="acc"><button data-ir="${n.id}">Ir</button><button data-est="${n.id}">${n.estado === 'hecha' ? 'Pendiente' : 'Hecha'}</button><button data-del="${n.id}">Borrar</button></div></div></div>`).join('')
+    : '<div class="vacio">Aún no hay notas. Ve al fotograma, dibuja y escribe en «Nueva nota».</div>';
+}
+$('#listaNotas').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-ir],[data-est],[data-del]'); if (!b) return;
+  if (b.dataset.ir) { const n = S.info.notas.find((x) => x.id == b.dataset.ir); if (n.version !== S.v.nombre) { $('#selVersion').value = n.version; await ponVersion(n.version); } ir(n.fotograma); return; }
+  const id = +(b.dataset.est || b.dataset.del), n = S.info.notas.find((x) => x.id === id);
+  if (b.dataset.del && !confirm(`¿Borrar la nota #${id}?`)) return;
+  const estado = b.dataset.del ? 'borrada' : n.estado === 'hecha' ? 'pendiente' : 'hecha';
+  const r = await (await fetch('/api/nota/estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, estado }) })).json();
+  Object.assign(n, r); pintaPistas(); refresca();
+});
+$('#chkHechas').onchange = pintaNotas;
+
+// ---------- controles y teclado
+$('#bInicio').onclick = () => ir(0); $('#bFin').onclick = () => ir(S.nf - 1);
+$('#bMenos1').onclick = () => ir(S.f - 1); $('#bMas1').onclick = () => ir(S.f + 1);
+$('#bMenos10').onclick = () => ir(S.f - 10); $('#bMas10').onclick = () => ir(S.f + 10);
+$('#bPlay').onclick = () => (S.playing ? pausa() : play());
+$('#irSeg').onchange = (e) => ir(fDe(+e.target.value));
+$$('[data-h]').forEach((b) => (b.onclick = () => herramienta(b.dataset.h)));
+$('#bDeshacer').onclick = () => { S.formas.pop(); dibuja(); }; $('#bLimpiar').onclick = () => { S.formas = []; dibuja(); };
+$('#bIn').onclick = () => { const t = tDe(S.f); S.rango = [t, S.rango ? Math.max(t, S.rango[1]) : t]; marcaAlcance('tramo'); pintaRango(); };
+$('#bOut').onclick = () => { const t = tDe(S.f); S.rango = [S.rango ? Math.min(t, S.rango[0]) : t, t]; marcaAlcance('tramo'); pintaRango(); };
+$('#bGuardar').onclick = guardar;
+$('#selVersion').onchange = (e) => ponVersion(e.target.value);
+$('#selB').onchange = (e) => { S.vB = e.target.value; $('#visorB').style.display = S.vB ? '' : 'none'; $('#rotB').textContent = 'B · ' + S.vB.replace(/^FINAL - /, '').replace(/\.mp4$/, ''); ir(S.f); };
+$('#chkGuias').onchange = dibuja;
+addEventListener('keydown', (ev) => {
+  const escribiendo = ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName);
+  if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') { ev.preventDefault(); guardar(); return; }
+  if (escribiendo) return;
+  const k = ev.key, sh = ev.shiftKey;
+  if (k === 'ArrowLeft') { ev.preventDefault(); ir(S.f - (sh ? 10 : 1)); }
+  else if (k === 'ArrowRight') { ev.preventDefault(); ir(S.f + (sh ? 10 : 1)); }
+  else if (k === ' ') { ev.preventDefault(); S.playing ? pausa() : play(); }
+  else if (k === 'Home') ir(0); else if (k === 'End') ir(S.nf - 1);
+  else if (k === 'i' || k === 'I') $('#bIn').click(); else if (k === 'o' || k === 'O') $('#bOut').click();
+  else if (k === 'b' || k === 'B') herramienta('caja'); else if (k === 'f' || k === 'F') herramienta('flecha'); else if (k === 'p' || k === 'P') herramienta('punto');
+  else if (k === 'Escape') { herramienta(null); S.borr = null; dibuja(); }
+  else if ((ev.metaKey || ev.ctrlKey) && (k === 'z' || k === 'Z')) { ev.preventDefault(); S.formas.pop(); dibuja(); }
+});
+addEventListener('resize', refresca);
+// que un botón con foco no reciba también el Espacio (si no, Espacio pausaría y volvería a reproducir a la vez)
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });
+cargar().catch((e) => { $('#subtitulo').textContent = 'Error: ' + e.message; });
+</script>
+</body>
+</html>

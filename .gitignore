@@ -1,0 +1,41 @@
+# Contenido de clientes: nunca al repositorio
+edicion/ejemplo-reel/
+edicion/escenas/
+**/trabajo/
+**/_editor/
+**/_datos/
+Clientes/
+Carruseles/
+
+# Copias de seguridad locales del código (pueden contener datos de clientes)
+diseno/respaldo-*/
+
+# Multimedia
+*.mp4
+*.mov
+*.MOV
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.pdf
+*.docx
+
+# Python, secretos y configuración local
+__pycache__/
+*.pyc
+.env
+config.json
+.claude/
+*.log
+
+# Capturas de pruebas en el navegador
+.playwright-mcp/
+
+# Informe de diagnóstico (contiene nombres de clientes)
+diagnostico*.txt

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editor de reels</title>
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <script src="js/tema.js"></script>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="#/" aria-label="Editor de reels: clientes"><span class="marca-punto"></span><span class="marca-texto">Editor de reels</span></a>
+    <nav class="migas" id="migas"></nav>
+    <div class="esp"></div>
+    <button type="button" class="trabajos-boton" id="trabajosBoton" aria-expanded="false" aria-controls="trabajosBarra" hidden></button>
+    <div class="segmentos" id="temas" role="group" aria-label="Apariencia"></div>
+    <a class="boton plano icono" href="#/ajustes" id="enlaceAjustes" title="Ajustes" aria-label="Ajustes"></a>
+    <div class="trabajos-barra" id="trabajosBarra" hidden></div>
+  </header>
+  <main id="vista" class="vista"></main>
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
