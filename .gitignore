@@ -25,6 +25,8 @@ diseno/respaldo-*/
 *.webp
 *.pdf
 *.docx
+# Capturas del README, hechas con datos inventados
+!docs/capturas/*.png
 
 # Python, secretos y configuración local
 __pycache__/
@@ -39,3 +41,6 @@ config.json
 
 # Informe de diagnóstico (contiene nombres de clientes)
 diagnostico*.txt
+
+# Guía privada (nombra personas y describe una skill de terceros): no se publica
+LEEME-PROGRAMADOR.md
