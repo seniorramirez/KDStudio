@@ -1,9 +1,10 @@
-"""Dos carriles, un trabajo a la vez en cada uno: «ia» (Claude y montaje) y «medios» (preparar referencias)."""
+"""Tres carriles, un trabajo a la vez en cada uno: «ia» (Claude y montaje), «medios» (preparar referencias) y «codex»
+(imágenes)."""
 import queue
 import threading
 import traceback
 
-CARRILES = ("ia", "medios")
+CARRILES = ("ia", "medios", "codex")
 
 
 class Cola:

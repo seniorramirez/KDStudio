@@ -268,6 +268,12 @@ def vigilar(proc):
     return proc
 
 
+def soltar(proc):
+    """Ya terminó: deja de apuntarlo, para no retener sus tuberías."""
+    with _CANDADO_HIJOS:
+        _HIJOS.discard(proc)
+
+
 @atexit.register
 def matar_hijos():
     """Al salir con normalidad (también en Mac): se detiene todo lo que siga en marcha."""
@@ -293,4 +299,6 @@ def correr(argv, timeout=None, **opciones):
         except (subprocess.TimeoutExpired, OSError, ValueError):
             pass
         raise
+    finally:
+        soltar(p)
     return subprocess.CompletedProcess(argv, p.returncode, salida, errores)

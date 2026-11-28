@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from ..util import ErrorUsuario, confinar
-from . import api, api_carruseles, api_perfil, archivos, seguridad  # noqa: F401  (los «api_» registran rutas al importarse)
+from . import api, api_agenda, api_carruseles, api_crecimiento, api_ia, api_perfil, archivos, seguridad  # noqa: F401  (los «api_» registran rutas)
 
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web")
 MAXIMO_JSON = 25 * 1024 * 1024

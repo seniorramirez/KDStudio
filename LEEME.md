@@ -11,6 +11,7 @@ cambios que Claude Code aplica solo.
 Se abre en el navegador con un enlace que lleva una clave. Si ves «Sesión no válida», vuelve a abrirlo con el lanzador.
 
 Necesita Python 3.10+, ffmpeg 5.1+, Claude Code con sesión iniciada y la skill de edición (y sus dependencias).
+Para las imágenes con IA, además Codex CLI con sesión iniciada (opcional).
 
 ## Uso
 1. **Clientes → Importar carpeta** (las que ya usas) o **Nuevo cliente**. Importar no mueve ni borra nada.
@@ -22,7 +23,41 @@ Necesita Python 3.10+, ffmpeg 5.1+, Claude Code con sesión iniciada y la skill 
    primer montaje** (sobre todo la música).
 6. **Historial:** deshacer un cambio o descartar versiones.
 
-## Carruseles
+## Carruseles con Claude
+Estos pedidos **gastan tu plan**. Claude solo lee copias y escribe textos; la aplicación revisa, dibuja y guarda.
+- **Cliente → Perfil → Proponer respuestas con Claude:** mira sus referencias, guía y videos. Propone respuestas con su
+  confianza y de dónde las sacó; pulsa **Usar** en las que sirvan y **Guardar**.
+- **Cliente → Carruseles → Proponer ideas:** ideas con fecha según el ritmo del perfil. Crea el carrusel de una idea o
+  descártala.
+- **Crear con Claude:** desde un tema o texto, una idea, un video (usa lo que se dice y algunos fotogramas) o un
+  documento o imagen de referencia. Si no cumple las reglas, se le pide una corrección; lo que quede pendiente se marca.
+- Dentro de un carrusel, pestaña **Claude**: pide cambios y, si no convencen, **Deshacer el último cambio de Claude**.
+- Las **afirmaciones por verificar** (cifras, plazos, efectos) se señalan y hay que confirmarlas una a una para aprobar.
+
+Claude nunca genera imágenes, aprueba ni publica.
+
+## Estilo desde capturas
+**Cliente → Carruseles → Estilo.** Enseña al cliente un estilo a partir de lo que te gusta.
+1. Sube **capturas** de páginas en tendencia (propias o ajenas) y **reels**. Escribe los **colores del cliente** si los
+   tiene.
+2. **Analizar con Claude** (usa tu plan). La aplicación mide los colores y Claude describe composición, ganchos, tono y
+   cómo deben verse las imágenes. De lo ajeno se toma el estilo, no sus textos, fotos ni logos.
+3. Corrige el borrador y **Aprobar estilo**. Si dejas marcada la casilla, los colores y letras pasan al kit de marca.
+   Desde entonces se usa al proponer ideas, crear carruseles y generar imágenes. Puedes volver a una versión anterior.
+
+## Imágenes con IA (Codex)
+Las genera **Codex** (OpenAI) con tu cuenta de ChatGPT; consume su límite de uso y necesita internet.
+- **Preparación (una vez):** instala Codex CLI y ejecuta `codex login`. En **Ajustes → Codex** se ve si está listo.
+- **En un carrusel:** en una lámina de portada o punto, **Crear imagen con IA**.
+- **En un video:** pestaña **Pedir cambios → Imagen con IA**. Luego pide a Claude que la ponga o añádela en «Editar
+  capas».
+- La imagen **se revisa antes de usarse**: **Usar esta imagen**, **Descartar** o corregir la descripción y generar otra.
+  Se hace una cada vez. Queda anotada en `ORIGEN.md`, junto a la imagen.
+- A cada pedido se le añade: sin texto ni logos, sin personas reales y nada que parezca un paciente, un resultado o un
+  «antes y después».
+- **Sin verificar con un Codex real:** hasta probarlo en este equipo puede necesitar ajustes.
+
+## Carruseles a mano
 **Cliente → Carruseles → Nuevo carrusel** (vertical 4:5 o cuadrado). No usa Claude ni gasta tu plan.
 1. Edita cada lámina: **portada**, **punto**, **lista** o **cierre**. Escribe `*así*` para destacar con el color de acento.
    El borrador se guarda solo y la vista se actualiza; los puntos rojos marcan lo que falta corregir.
@@ -33,7 +68,39 @@ Necesita Python 3.10+, ffmpeg 5.1+, Claude Code con sesión iniciada y la skill 
    otra. Pulsa una imagen para descargarla.
 
 La aplicación no deja generar con palabras prohibidas en el perfil, emojis en las láminas, textos que no caben o más de
-10 láminas. **Todavía no publica ni programa:** súbelo tú.
+10 láminas.
+
+## Calendario y publicación
+**La aplicación no publica ni se conecta con Instagram.** Programas tú en Meta Business Suite y aquí queda registrado.
+1. En un carrusel aprobado (**Versiones**) o en **Cliente → Calendario**: **Añadir al calendario**. Propone la fecha
+   según la idea o el ritmo del perfil.
+2. **Descargar paquete:** un .zip con las imágenes numeradas, la descripción y los textos alternativos de lo aprobado.
+3. Tras programarlo en Meta, **Marcar programada**; cuando salga, **Marcar publicada** y pega el enlace.
+
+Pasada la hora, aparece como **atrasada** (no llegaste a programarla) o **por confirmar** (falta marcarla como
+publicada). Si apruebas otra versión, el calendario avisa. El icono de calendario de arriba reúne todos los clientes.
+
+## Seguimiento de clientes
+**Cliente → Crecimiento → Seguimiento:** estado (prospecto, propuesta enviada, aceptada, activo, pausado, perdido), próximo contacto,
+persona de contacto, tareas, notas e historial. La lista de clientes muestra lo que toca atender y se puede filtrar por
+estado. Un prospecto se crea como un cliente normal. Estos datos se quedan en la carpeta del cliente, en tu equipo.
+
+## Resultados, informes y propuestas
+Todo en **Cliente → Crecimiento**. La aplicación **no envía nada**: guardas el PDF y lo envías tú.
+1. **Resultados:** elige el mes y copia las cifras desde Instagram o Meta Business Suite. Salen las publicaciones del
+   calendario marcadas como publicadas; añade a mano los reels u otras. Deja vacío lo que no sepas: queda «sin dato», no
+   cero, y las sumas incompletas no se comparan con el mes anterior.
+2. **Informes:** uno por mes. La aplicación hace las cuentas; **Redactar con Claude** (usa tu plan) o **Escribir a mano**
+   la lectura, lo que funcionó y las recomendaciones. Las recomendaciones del último informe aprobado se tienen en cuenta
+   al **Proponer ideas**.
+3. **Propuestas:** con Claude (de 4 a 12 semanas) o en blanco. **Los precios, las condiciones y la firma los escribes
+   tú.** Puedes añadir hasta 2 carruseles de muestra que ya tengan imágenes. Sin resultados anotados, los puntos de
+   partida quedan «Sin datos».
+4. **Aprobar** guarda una versión que ya no cambia (con sus cifras). Toda cifra de los apartados redactados que no salga
+   del perfil, los resultados o tus indicaciones se señala y hay que confirmarla una a una. Esta comprobación no
+   detecta cifras escritas con palabras ni sabe si una cifra existente se usó mal: **léelo entero**.
+5. **Ver y guardar como PDF** → en la ventana de impresión, «Guardar como PDF». Después, **Marcar como enviada** lo
+   apunta en el seguimiento (una propuesta pasa al cliente a «Propuesta enviada»).
 
 ## Perfil y marca de cada cliente
 Colores, letras, logo y reglas que usan los carruseles.
@@ -132,7 +199,9 @@ Los pedidos consumen los límites de tu plan. La aplicación no publica en redes
 |---|---|
 | Configuración y clave local | `~/.editor-reels/config.json` |
 | Clientes nuevos, copias temporales, historial y caché | espacio de trabajo (`D:\Editor Reels` o `~/Editor Reels`) |
-| Ficha, perfil, kit de marca, referencias y skill de cada cliente | `<cliente>/_editor/` |
+| Ficha, perfil, kit de marca, ideas, calendario, seguimiento, referencias y skill | `<cliente>/_editor/` |
+| Resultados, informes y propuestas | `<cliente>/_editor/metricas/`, `informes/` y `propuestas/` |
+| Carruseles y sus versiones | `<cliente>/Carruseles/` |
 | Notas, opciones y versiones de cada video | `<video>/trabajo/revision/` y `<video>/trabajo/app/` |
 | Skill aprobada, publicada para Claude Code | `<espacio>/.claude/skills/cliente-<nombre>/` |
 

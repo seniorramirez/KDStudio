@@ -7,8 +7,10 @@ import * as video from './vistas/video.js';
 import * as referencia from './vistas/referencia.js';
 import * as ajustes from './vistas/ajustes.js';
 import * as carrusel from './vistas/carrusel.js';
+import * as calendario from './vistas/calendario.js';
+import * as documento from './vistas/documento.js';
 
-const RUTAS = { '': clientes, cliente, video, referencia, ajustes, carrusel };
+const RUTAS = { '': clientes, cliente, video, referencia, ajustes, carrusel, calendario, documento };
 const contenedor = document.getElementById('vista');
 let limpiar = null, turno = 0;
 
@@ -33,6 +35,7 @@ const TEMAS = [['light', 'claro', 'Claro'], ['dark', 'oscuro', 'Oscuro'], ['syst
 cambiar(document.getElementById('temas'), TEMAS.map(([id, dibujo, nombre]) => h('button', { type: 'button', 'data-tema': id, title: nombre, 'aria-label': nombre }, icono(dibujo))));
 window.tema.pintar();
 cambiar(document.getElementById('enlaceAjustes'), icono('ajustes'));
+cambiar(document.getElementById('enlaceCalendario'), icono('calendario'));
 
 const barra = document.getElementById('trabajosBarra'), botonTrabajos = document.getElementById('trabajosBoton');
 function verTrabajos(si) { barra.hidden = !si; botonTrabajos.setAttribute('aria-expanded', String(si)); }

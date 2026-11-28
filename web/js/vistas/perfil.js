@@ -1,13 +1,15 @@
 // Cuestionario de un cliente (pestaña «Perfil») y su kit de marca (pestaña «Marca»).
-import { get, put, e } from '../api.js';
+import { get, put, post, e } from '../api.js';
 import { h, cambiar, boton, campo, selector, aviso, bloque, fallo } from '../ui.js';
+import { grupoTrabajos } from './trabajos-cliente.js';
 
 // Lo escrito y no guardado sobrevive a cambiar de pestaña o de pantalla (no a cerrar la página, que avisa).
 const borradores = new Map();
 addEventListener('beforeunload', (ev) => { if (borradores.size) ev.preventDefault(); });
 
-/** Armazón común: carga, borrador, barra de guardar. «dibujar(datos, valores, tocado)» devuelve los nodos. */
-function panel({ url, clave, extraer, cuerpo, dibujar }) {
+/** Armazón común: carga, borrador, barra de guardar. «dibujar(datos, valores, tocado, repintar)» devuelve los nodos.
+ *  «extra()» trae algo más antes de pintar (queda en datos.extra). */
+function panel({ url, clave, extraer, cuerpo, dibujar, extra }) {
   const el = h('div', { class: 'col' }, h('p', { class: 'mute' }, 'Cargando…'));
   const estado = h('span', { class: 'mute peq', role: 'status' });
   let datos = null, turno = 0;
@@ -16,44 +18,76 @@ function panel({ url, clave, extraer, cuerpo, dibujar }) {
     const valores = borradores.get(clave) || structuredClone(extraer(datos));
     const tocado = () => { borradores.set(clave, valores); estado.textContent = 'Cambios sin guardar'; guardar.disabled = descartar.disabled = false; };
     const guardar = boton('Guardar', async () => {
-      datos = await put(url, cuerpo(valores));
+      datos = { ...(await put(url, cuerpo(valores))), extra: datos.extra };
       borradores.delete(clave); aviso('Guardado'); pintar();
     }, { class: 'pri' });
     const descartar = boton('Descartar cambios', async () => { borradores.delete(clave); pintar(); }, { class: 'plano' });
     const pendiente = borradores.has(clave);
     estado.textContent = pendiente ? 'Cambios sin guardar' : '';
-    cambiar(el, dibujar(datos, valores, tocado), h('div', { class: 'barra-guardar' }, estado, h('span', { class: 'esp' }), descartar, guardar));
+    cambiar(el, dibujar(datos, valores, tocado, pintar), h('div', { class: 'barra-guardar' }, estado, h('span', { class: 'esp' }), descartar, guardar));
     guardar.disabled = descartar.disabled = !pendiente;
   }
 
   async function cargar() {
     const mio = ++turno;
-    try { const d = await get(url); if (mio === turno) { datos = d; pintar(); } } catch (err) { fallo(err); }
+    try {
+      const d = await get(url);
+      if (extra) d.extra = await extra();
+      if (mio === turno) { datos = d; pintar(); }
+    } catch (err) { fallo(err); }
   }
   return { el, cargar };
 }
 
 // ---------------------------------------------------------------- cuestionario
 export function panelPerfil(cid) {
-  return panel({
+  const trabajos = grupoTrabajos(cid, (j) => j.tipo === 'perfil_ia', () => p.cargar(), { soloVigente: true });
+  const p = panel({
     url: `/api/clientes/${e(cid)}/perfil`, clave: `perfil:${cid}`,
     extraer: (d) => d.respuestas, cuerpo: (v) => ({ respuestas: v }),
-    dibujar(D, valores, tocado) {
+    // el último pedido: si terminó, sus respuestas propuestas
+    extra: () => trabajos.cargar(),
+    dibujar(D, valores, tocado, repintar) {
       const { hechas, total, bloques } = D.avance;
+      const ultimo = D.extra.find((j) => j.tipo === 'perfil_ia' && j.estado === 'listo');
+      const propuestas = new Map((ultimo?.resultado?.propuestas || []).map((x) => [`${x.bloque}.${x.campo}`, x]));
+      const poner = (b, c, v) => {
+        valores[b] = { ...(valores[b] || {}) };
+        if (v === null) delete valores[b][c]; else valores[b][c] = v;
+        tocado();
+      };
+      const distinta = (x) => JSON.stringify(valores[x.bloque]?.[x.campo] ?? null) !== JSON.stringify(x.valor);
+      const vacias = [...propuestas.values()].filter((x) => valores[x.bloque]?.[x.campo] === undefined);
       return [
         h('div', { class: 'resumen-perfil' }, h('div', { class: 'fila' }, h('b', null, `${hechas} de ${total} preguntas respondidas`),
           h('span', { class: 'esp' }), D.actualizado ? h('span', { class: 'mute peq' }, `Guardado el ${D.actualizado.slice(0, 16)}`) : null),
         h('progress', { max: total, value: hechas, 'aria-label': 'Preguntas respondidas' }),
-        h('p', { class: 'mute peq' }, 'Responde lo que sepas. Lo que quede vacío no se inventa.')),
+        h('p', { class: 'mute peq' }, 'Responde lo que sepas. Lo que quede vacío no se inventa.'),
+        h('div', { class: 'fila' }, boton('Proponer respuestas con Claude', async () => {
+          await post('/api/trabajos', { tipo: 'perfil_ia', cliente: cid }); aviso('Pedido enviado a Claude'); await p.cargar();
+        }), vacias.length ? boton(`Usar las ${vacias.length} propuestas en preguntas vacías`, async () => { vacias.forEach((x) => poner(x.bloque, x.campo, x.valor)); repintar(); }, { class: 'pri' }) : null,
+        h('span', { class: 'mute peq' }, 'Mira sus referencias, su guía y sus videos. Usa tu plan; tú decides qué se guarda.'))),
+        trabajos.el,
+        ultimo?.resultado?.sin_datos?.length ? h('details', null, h('summary', null, `Claude no encontró datos para ${ultimo.resultado.sin_datos.length} pregunta(s)`), h('ul', { class: 'peq mute sangrada' }, ultimo.resultado.sin_datos.map((x) => h('li', null, x)))) : null,
         h('div', { class: 'bloques' }, D.cuestionario.map((b) => bloque(b.titulo, `${b.ayuda} ${bloques[b.id].hechas}/${bloques[b.id].total}`,
-          b.campos.map((c) => pregunta(c, valores[b.id]?.[c.id], (v) => {
-            valores[b.id] = { ...(valores[b.id] || {}) };
-            if (v === null) delete valores[b.id][c.id]; else valores[b.id][c.id] = v;
-            tocado();
-          }))))),
+          b.campos.map((c) => {
+            const x = propuestas.get(`${b.id}.${c.id}`);
+            const campoEl = pregunta(c, valores[b.id]?.[c.id], (v) => poner(b.id, c.id, v));
+            if (!x || !distinta(x)) return campoEl;
+            return h('div', { class: 'con-propuesta' }, campoEl, h('div', { class: 'propuesta' },
+              h('div', { class: 'esp' }, h('b', null, 'Claude propone: '), enPalabras(c, x.valor),
+                h('div', { class: 'mute peq' }, `Confianza ${x.confianza}${x.fuente ? ` · ${x.fuente}` : ''}`)),
+              boton('Usar', async () => { poner(b.id, c.id, x.valor); repintar(); }, { class: 'mini' })));
+          })))),
       ];
     },
   });
+  return { ...p, soltar: () => trabajos.detener() };
+}
+
+function enPalabras(c, v) {
+  const nombre = (x) => c.opciones?.find((o) => o.valor === x)?.nombre || String(x);
+  return Array.isArray(v) ? v.map(nombre).join(' · ') : nombre(v);
 }
 
 function pregunta(c, valor, poner) {

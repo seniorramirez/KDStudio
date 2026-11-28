@@ -16,6 +16,7 @@ PORDEFECTO = {
         "codex": {"skill": "", "python": "", "pasos": []},
     },
     "claude": {"ruta": "", "modelo": "sonnet", "esfuerzo": "medium", "minutos_max": 20},
+    "codex": {"ruta": "", "minutos_max": 10},
     "herramientas": {"ffmpeg": "", "node": ""},
 }
 

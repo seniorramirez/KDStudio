@@ -3,26 +3,29 @@ import { get, post, put, borrar, q, e } from '../api.js';
 import { h, cambiar, boton, dialogo, campo, selector, aviso, confirmar, migas, pestanas, zonaSubida, diffEn, fallo, icono, bloque } from '../ui.js';
 import { panelTrabajo, activo } from '../trabajos.js';
 import { panelPerfil, panelKit } from './perfil.js';
-import { ESTADOS_CARRUSEL } from './carrusel.js';
+import { panelCarruseles } from './carruseles.js';
+import { panelCalendario } from './calendario.js';
+import { panelCrecimiento } from './crecimiento.js';
 
 const ESTADO_VIDEO = { sin_editar: ['sin editar', ''], en_revision: ['en revisión', 'azul'], con_notas: ['con notas', 'amar'] };
 const ACEPTA_REF = '.mp4,.mov,.m4v,.webm,.mkv,.png,.jpg,.jpeg,.webp,.pdf,.docx,.txt,.md';
 
-export async function vista(el, [cid, inicial = 'videos']) {
+export async function vista(el, [cid, inicial = 'videos', apartado]) {
   let C = await get(`/api/clientes/${e(cid)}`);
   let reloj = null, vivos = [], parado = false;
   const cuerpo = h('div', { class: 'col' });
   let estiloSel = null;
-  const tabs = pestanas([['videos', 'Videos'], ['carruseles', 'Carruseles'], ['perfil', 'Perfil'],['referencias', 'Referencias'], ['estilo', 'Marca'], ['skill', 'Estilos']], inicial,
+  const tabs = pestanas([['videos', 'Videos'], ['carruseles', 'Carruseles'], ['calendario', 'Calendario'], ['crecimiento', 'Crecimiento'], ['perfil', 'Perfil'],['referencias', 'Referencias'], ['estilo', 'Marca'], ['skill', 'Estilos']], inicial,
     (id) => { history.replaceState(null, '', `#/cliente/${cid}/${id}`); actual = id; pintar(); });
   const perfil = panelPerfil(cid), kit = panelKit(cid);
+  const carruseles = panelCarruseles(cid, () => C, (n) => tabs.texto('carruseles', `Carruseles (${n})`), apartado);
+  const agenda = panelCalendario(cid), crecimiento = panelCrecimiento(cid, apartado);
   let actual = inicial;
   migas(['Clientes', '#/'], [C.nombre]);
   const bVideo = boton('Nuevo video', () => nuevoVideo(), { class: 'pri' });
   bVideo.prepend(icono('mas'));
-  let formatos = [];
-  const bCarrusel = boton('Nuevo carrusel', () => nuevoCarrusel(), { class: 'pri', hidden: true });
-  bCarrusel.prepend(icono('mas'));
+  const bCarrusel = carruseles.botonNuevo;
+  bCarrusel.hidden = true;
   const bQuitar = boton('Quitar de la lista', async () => {
     if (await confirmar('Quitar cliente', 'Deja de aparecer en la aplicación. Su carpeta y sus archivos no se tocan.', 'Quitar')) { await borrar(`/api/clientes/${e(cid)}`); location.hash = '#/'; }
   }, { class: 'mini peligro' });
@@ -32,47 +35,28 @@ export async function vista(el, [cid, inicial = 'videos']) {
     tabs.el, cuerpo));
 
   const recargar = async () => { C = await get(`/api/clientes/${e(cid)}`); if (!parado) pintar(); };
-  const soltar = () => { clearTimeout(reloj); vivos.forEach((p) => p.detener()); vivos = []; };
+  const soltar = () => { clearTimeout(reloj); vivos.forEach((p) => p.detener()); vivos = []; carruseles.soltar(); perfil.soltar(); crecimiento.soltar(); };
 
   function pintar() {
     soltar();
     tabs.texto('videos', `Videos (${C.lista_videos.length})`);
     tabs.texto('referencias', `Referencias (${C.referencias.length})`);
     tabs.texto('skill', `Estilos (${C.estilos.length})${C.estilos.some((x) => x.borrador) ? ' · borrador por revisar' : ''}`);
-    bVideo.hidden = ['carruseles', 'perfil', 'referencias', 'estilo', 'skill'].includes(actual);
+    bVideo.hidden = ['carruseles', 'calendario', 'crecimiento', 'perfil', 'referencias', 'estilo', 'skill'].includes(actual);
     bCarrusel.hidden = actual !== 'carruseles';
     bQuitar.hidden = !bVideo.hidden || !bCarrusel.hidden;
-    ({ videos: pVideos, carruseles: pCarruseles, perfil: pPerfil, referencias: pReferencias, estilo: pEstilo, skill: pSkill }[actual] || pVideos)();
+    ({ videos: pVideos, carruseles: pCarruseles, calendario: () => pPanel(agenda), crecimiento: () => pPanel(crecimiento), perfil: pPerfil,
+      referencias: pReferencias, estilo: pEstilo, skill: pSkill }[actual] || pVideos)();
   }
 
-  // ---------------------------------------------------------------- carruseles
-  async function pCarruseles() {
-    cambiar(cuerpo, h('p', { class: 'mute' }, 'Cargando…'));
-    try {
-      const r = await get(`/api/clientes/${e(cid)}/carruseles`);
-      if (actual !== 'carruseles' || parado) return;
-      formatos = r.formatos;
-      tabs.texto('carruseles', `Carruseles (${r.carruseles.length})`);
-      cambiar(cuerpo, r.carruseles.length ? h('div', { class: 'rejilla carruseles' }, r.carruseles.map((k) => {
-        const [texto, color] = ESTADOS_CARRUSEL[k.estado];
-        return h('a', { class: 'tarjeta', href: `#/carrusel/${e(cid)}/${e(k.id)}` },
-          k.portada ? h('img', { class: 'portada-carrusel', loading: 'lazy', alt: '', src: `/api/clientes/${e(cid)}/carruseles/${e(k.id)}/imagen?v=${k.portada}&i=1` })
-            : h('div', { class: 'portada-carrusel sin-vista' }, 'sin generar'),
-          h('strong', null, k.titulo), h('div', { class: 'peq mute' }, `${k.laminas} láminas · ${k.actualizado.slice(0, 10)}`),
-          h('div', { class: 'fila' }, h('span', { class: 'estado ' + color }, texto)));
-      })) : h('div', { class: 'hueco' }, 'Este cliente no tiene carruseles. Crea uno: se dibuja con los colores, letras y logo de su pestaña «Marca».'));
-    } catch (err) { fallo(err); }
+  function pPanel(panel) {
+    cambiar(cuerpo, panel.el);
+    panel.cargar();
   }
 
-  function nuevoCarrusel() {
-    const titulo = h('input', { type: 'text', maxLength: 80, placeholder: 'Tema del carrusel' });
-    const formato = selector(formatos.map((f) => [f.id, f.nombre]), '4x5');
-    const crear = boton('Crear carrusel', async () => {
-      const r = await post(`/api/clientes/${e(cid)}/carruseles`, { titulo: titulo.value, formato: formato.value });
-      cerrar(); location.hash = `#/carrusel/${cid}/${r.id}`;
-    }, { class: 'pri' });
-    const cerrar = dialogo('Nuevo carrusel', h('div', { class: 'col' }, campo('Título', titulo), campo('Formato', formato), h('div', { class: 'fila' }, crear)));
-    titulo.focus();
+  function pCarruseles() {
+    cambiar(cuerpo, carruseles.el);
+    carruseles.cargar();
   }
 
   function pPerfil() {
@@ -277,5 +261,5 @@ export async function vista(el, [cid, inicial = 'videos']) {
   }
 
   pintar();
-  return () => { parado = true; soltar(); };
+  return () => { parado = true; soltar(); carruseles.detener(); agenda.detener(); };
 }

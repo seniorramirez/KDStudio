@@ -32,7 +32,8 @@ const ICONOS = {
   oscuro: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z',
   sistema: 'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 20h6M12 16v4',
   ajustes: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
-  mas: 'M12 5v14M5 12h14', subir: 'M12 16V4M7 9l5-5 5 5M4 20h16', derecha: 'm9 6 6 6-6 6', izquierda: 'm15 6-6 6 6 6',
+  calendario: 'M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1ZM4 10h16M8 3v5M16 3v5',
+  mas: 'M12 5v14M5 12h14',subir: 'M12 16V4M7 9l5-5 5 5M4 20h16', derecha: 'm9 6 6 6-6 6', izquierda: 'm15 6-6 6 6 6',
   reproducir: 'M8 5.5 19 12 8 18.5Z', pausa: 'M9 5v14M15 5v14', inicio: 'M6 5v14M19 6l-8 6 8 6Z', final: 'M18 5v14M5 6l8 6-8 6Z',
   caja: 'M4 6h16v12H4Z', flecha: 'M6 18 18 6M9 6h9v9', punto: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', deshacer: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
 };

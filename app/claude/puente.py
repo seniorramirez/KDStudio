@@ -12,7 +12,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-from ..util import matar_arbol, opciones_proceso, vigilar
+from ..util import matar_arbol, opciones_proceso, soltar, vigilar
 from . import eventos
 
 REGLAS = (
@@ -156,6 +156,7 @@ class Puente:
                 matar_arbol(p)
         finally:
             matar_arbol(p)          # si algo falló a mitad, Claude no sigue trabajando (ni gastando el plan)
+            soltar(p)
             if salida:
                 salida.close()
         hilos[1].join(timeout=5)

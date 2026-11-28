@@ -90,6 +90,7 @@ def _ejecutar(paso, argv, herramientas, registro, avisar, cancelar):
             _seguir(paso, p, log, avisar, cancelar)
         finally:
             matar_arbol(p)                 # si algo falló a mitad, el programa no se queda trabajando solo
+            util.soltar(p)
 
 
 def _seguir(paso, p, log, avisar, cancelar):

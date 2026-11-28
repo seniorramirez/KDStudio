@@ -1,6 +1,7 @@
 // Pantalla de inicio: clientes, importar carpetas y crear uno nuevo.
-import { get, post, e } from '../api.js';
-import { h, cambiar, boton, dialogo, campo, selector, aviso, migas, icono } from '../ui.js';
+import { get, post, borrar, e } from '../api.js';
+import { h, cambiar, boton, dialogo, campo, selector, aviso, migas, icono, fallo } from '../ui.js';
+import { dia } from './calendario.js';
 
 const MOTORES = [['descargandolo', 'Descargándolo (Windows y Mac)'], ['codex', 'Codex (Mac · sin verificar)']];
 
@@ -15,26 +16,52 @@ export async function vista(el) {
       boton('Importar carpeta', () => importar(pintar), { class: 'plano' }), bNuevo),
     contenido));
 
+  let filtro = '';
+
+  /** Lo que toca atender de un cliente: contacto, tareas y publicaciones. */
+  function avisos(c) {
+    const s = c.comercial || {}, k = c.calendario || {};
+    const marca = (texto, color) => h('span', { class: 'chip ' + color }, texto);
+    return [
+      s.estado ? marca(s.nombre_estado, s.estado === 'activo' ? 'ok' : s.estado === 'perdido' ? '' : 'azul') : null,
+      s.vencido ? marca('contacto vencido', 'mal') : s.hoy ? marca('contactar hoy', 'amar') : s.proximo ? marca(`contacto ${dia(s.proximo.fecha)}`, '') : null,
+      s.tareas_vencidas ? marca(`${s.tareas_vencidas} tarea(s) vencidas`, 'mal') : null,
+      k.atrasadas ? marca(`${k.atrasadas} publicación(es) atrasadas`, 'mal') : null,
+      k.por_confirmar ? marca(`${k.por_confirmar} por confirmar`, 'amar') : null,
+      k.por_programar ? marca(`${k.por_programar} por programar`, 'azul') : null,
+      k.sin_fecha ? marca(`${k.sin_fecha} aprobado(s) sin fecha`, '') : null,
+      c.pendientes ? marca(`${c.pendientes} nota(s) pendientes`, 'amar') : null,
+      c.verificado ? null : marca('sin verificar', 'amar'),
+    ].filter(Boolean);
+  }
+
   async function pintar() {
     const lista = await get('/api/clientes');
-    const videos = lista.reduce((n, c) => n + (c.videos || 0), 0);
-    resumen.textContent = lista.length ? `${lista.length} cliente(s), ${videos} video(s).` : '';
+    const suma = (f) => lista.reduce((n, c) => n + (f(c) || 0), 0);
+    const urgente = [
+      [suma((c) => (c.comercial?.vencido || c.comercial?.hoy ? 1 : 0)), 'contacto(s) por hacer'],
+      [suma((c) => c.calendario?.atrasadas), 'publicación(es) atrasadas'],
+      [suma((c) => c.calendario?.por_confirmar), 'por confirmar'],
+    ].filter(([n]) => n).map(([n, t]) => `${n} ${t}`);
+    resumen.textContent = lista.length ? [`${lista.length} cliente(s), ${suma((c) => c.videos)} video(s)`, ...urgente].join(' · ') + '.' : '';
     if (!lista.length) {
       cambiar(contenido, h('div', { class: 'hueco' }, h('p', null, 'Todavía no hay clientes.'),
         h('p', null, 'Importa las carpetas que ya usas (no se mueve ni se borra nada) o crea un cliente nuevo.')));
       return;
     }
-    cambiar(contenido, h('div', { class: 'listado' }, lista.map((c) => c.disponible
-      ? h('a', { class: 'renglon', href: `#/cliente/${e(c.id)}` },
-        h('span', { class: 'inicial' }, c.nombre.slice(0, 1).toUpperCase()),
-        h('span', { class: 'principal' }, h('b', null, c.nombre), h('span', { class: 'mute peq' }, `${c.videos} video(s) · ${c.motor_nombre}`)),
-        c.verificado ? null : h('span', { class: 'chip amar secundario' }, 'sin verificar'),
-        c.pendientes ? h('span', { class: 'chip amar' }, `${c.pendientes} nota(s) pendientes`) : null,
-        h('span', { class: 'secundario estado' + (c.skill_activa ? ' ok' : '') }, c.skill_activa ? 'skill ' + c.skill_activa : 'sin skill'),
-        icono('derecha'))
-      : h('div', { class: 'renglon' }, h('span', { class: 'inicial' }, '!'),
-        h('div', { class: 'principal' }, h('b', null, c.nombre), h('div', { class: 'mal-texto peq' }, 'No encuentro la carpeta: ' + c.ruta)),
-        boton('Quitar de la lista', async () => { await (await import('../api.js')).borrar(`/api/clientes/${e(c.id)}`); await pintar(); }, { class: 'mini' })))));
+    const estados = [...new Map(lista.filter((c) => c.comercial?.estado).map((c) => [c.comercial.estado, c.comercial.nombre_estado]))];
+    if (!estados.some(([id]) => id === filtro)) filtro = '';
+    const elegir = estados.length ? selector([['', 'Todos los estados'], ...estados], filtro, { 'aria-label': 'Filtrar por estado comercial', onchange: () => { filtro = elegir.value; pintar().catch(fallo); } }) : null;
+    cambiar(contenido, h('div', { class: 'col' }, elegir ? h('div', { class: 'fila derecha' }, elegir) : null,
+      h('div', { class: 'listado' }, lista.filter((c) => !filtro || c.comercial?.estado === filtro).map((c) => c.disponible
+        ? h('a', { class: 'renglon', href: `#/cliente/${e(c.id)}` },
+          h('span', { class: 'inicial' }, c.nombre.slice(0, 1).toUpperCase()),
+          h('span', { class: 'principal' }, h('b', null, c.nombre), h('span', { class: 'mute peq' }, `${c.videos} video(s) · ${c.motor_nombre} · ${c.skill_activa ? 'skill ' + c.skill_activa : 'sin skill'}`),
+            h('span', { class: 'fila avisos-cliente' }, avisos(c))),
+          icono('derecha'))
+        : h('div', { class: 'renglon' }, h('span', { class: 'inicial' }, '!'),
+          h('div', { class: 'principal' }, h('b', null, c.nombre), h('div', { class: 'mal-texto peq' }, 'No encuentro la carpeta: ' + c.ruta)),
+          boton('Quitar de la lista', async () => { await borrar(`/api/clientes/${e(c.id)}`); await pintar(); }, { class: 'mini' }))))));
   }
 
   await pintar();
@@ -80,11 +107,12 @@ function importar(alTerminar) {
 function nuevo() {
   const nombre = h('input', { type: 'text', placeholder: 'Nombre del cliente' });
   const motor = selector(MOTORES, 'descargandolo');
-  const cerrar = dialogo('Nuevo cliente', h('div', { class: 'col' }, campo('Nombre', nombre), campo('Motor de edición', motor),
+  const estado = selector([['', 'Sin estado'], ['prospecto', 'Prospecto (todavía no es cliente)'], ['activo', 'Activo']], '');
+  const cerrar = dialogo('Nuevo cliente', h('div', { class: 'col' }, campo('Nombre', nombre), campo('Motor de edición', motor), campo('Estado comercial', estado),
     h('p', { class: 'mute peq' }, 'Se crean sus carpetas dentro del espacio de trabajo (ver Ajustes). Después podrás subir sus referencias.'),
     h('div', { class: 'fila' }, boton('Crear', async () => {
-      const r = await post('/api/clientes', { nombre: nombre.value, motor: motor.value });
-      cerrar(); location.hash = `#/cliente/${r.id}/referencias`;
+      const r = await post('/api/clientes', { nombre: nombre.value, motor: motor.value, estado: estado.value });
+      cerrar(); location.hash = `#/cliente/${r.id}/${estado.value === 'prospecto' ? 'crecimiento' : 'referencias'}`;
     }, { class: 'pri' }))));
   nombre.focus();
 }

@@ -5,6 +5,7 @@ inventa. Guardar respalda antes la versión anterior.
 """
 import os
 import re
+import unicodedata
 
 from ..util import ErrorUsuario, ahora, guardar_json, leer_json
 from . import clientes
@@ -153,6 +154,69 @@ def guardar(cliente, respuestas):
     clientes.respaldar(cliente, ruta(cliente))
     guardar_json(ruta(cliente), datos)
     return leer(cliente)
+
+
+def interpretar(propuestas):
+    """Las respuestas que propone Claude (texto) convertidas al tipo de cada pregunta; las que no valgan se descartan."""
+    conocidos = {(b["id"], c["id"]): c for b in CUESTIONARIO for c in b["campos"]}
+    out, vistas = [], set()
+    for p in propuestas or []:
+        if not isinstance(p, dict):
+            continue
+        clave = (p.get("bloque"), p.get("campo"))
+        c, texto = conocidos.get(clave), str(p.get("valor") or "").strip()
+        if not c or not texto or clave in vistas:
+            continue
+        valor = texto
+        if c["tipo"] == "lista":
+            valor = [x.strip(" -•\t") for x in texto.split("\n")]
+        elif c["tipo"] == "varias":
+            valor = [x for x in re.split(r"[\s,;]+", texto.lower()) if x]
+        elif c["tipo"] == "numero":
+            m = re.fullmatch(r"\d{1,3}", texto)
+            valor = int(texto) if m else None
+        try:
+            valor = _limpiar(c, valor)
+        except ErrorUsuario:
+            continue
+        if valor is None:
+            continue
+        vistas.add(clave)
+        out.append({"bloque": clave[0], "campo": clave[1], "valor": valor,
+                    "fuente": " ".join(str(p.get("fuente") or "").split())[:200],
+                    "confianza": p.get("confianza") if p.get("confianza") in ("alta", "media", "baja") else "baja"})
+    return out
+
+
+def llano(texto):
+    """Sin tildes, mayúsculas, asteriscos ni espacios de más, para comparar palabras."""
+    t = unicodedata.normalize("NFD", texto.replace("*", "").lower())
+    return " ".join("".join(c for c in t if unicodedata.category(c) != "Mn").split())
+
+
+def vetadas(respuestas):
+    """Una función que, dado un texto, devuelve las palabras prohibidas del perfil que usa."""
+    patrones = [(p, re.compile(r"(?<!\w)" + re.escape(llano(p)) + r"(?!\w)"))
+                for p in respuestas.get("tono", {}).get("prohibidas", []) if llano(p)]
+    return lambda texto: [original for original, patron in patrones if patron.search(llano(texto))]
+
+
+def legible(respuestas):
+    """El perfil en texto, para que Claude lo lea. Lo que falta se dice, para que no lo invente."""
+    out = ["# Perfil del cliente"]
+    for b in CUESTIONARIO:
+        out.append(f"\n## {b['titulo']}")
+        for c in b["campos"]:
+            v = respuestas.get(b["id"], {}).get(c["id"])
+            nombres = {o["valor"]: o["nombre"] for o in c.get("opciones", [])}
+            if _vacio(v):
+                v = "(sin respuesta)"
+            elif isinstance(v, list):
+                v = "; ".join(str(nombres.get(x, x)) for x in v)
+            else:
+                v = nombres.get(v, v)
+            out.append(f"- {c['pregunta']}: {v}")
+    return "\n".join(out) + "\n"
 
 
 def avance(respuestas):

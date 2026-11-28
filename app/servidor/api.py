@@ -5,7 +5,8 @@ import re
 import shutil
 from urllib.parse import quote
 
-from ..dominio import clientes, editor, entrega, habilidades, notas, persona, recorte, referencias, videos
+from ..dominio import (calendario, clientes, comercial, editor, entrega, habilidades, notas, persona, recorte, referencias,
+                       videos)
 from ..medios.ffmpeg import Medios
 from ..util import ErrorUsuario, leer_texto
 from . import archivos, seguridad
@@ -53,7 +54,9 @@ def configurar(app, p):
 # ---------------------------------------------------------------- clientes
 @ruta("GET", "/api/clientes")
 def lista_clientes(app, p):
-    return [clientes.resumen(app.alm, c) for c in app.alm.clientes()]
+    return [{**clientes.resumen(app.alm, c),
+             **({"comercial": comercial.resumen(c), "calendario": calendario.resumen(c)} if c["disponible"] else {})}
+            for c in app.alm.clientes()]
 
 
 @ruta("POST", "/api/escanear")
@@ -69,7 +72,13 @@ def importar(app, p):
 @ruta("POST", "/api/clientes")
 def crear_cliente(app, p):
     d = p.json()
-    return {"id": clientes.crear(app.alm, d.get("nombre", ""), d.get("motor", ""))}
+    estado = d.get("estado") or ""
+    if estado and estado not in comercial.NOMBRES:
+        raise ErrorUsuario("Estado desconocido")
+    cid = clientes.crear(app.alm, d.get("nombre", ""), d.get("motor", ""))
+    if estado:
+        comercial.cambiar(app.alm.cliente(cid), {"estado": estado})
+    return {"id": cid}
 
 
 @ruta("GET", "/api/clientes/{c}")

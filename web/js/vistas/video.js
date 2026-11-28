@@ -1,4 +1,5 @@
 // Un video: revisar fotograma a fotograma, pedir cambios, opciones de montaje e historial.
+import { pedirImagen } from './imagen-ia.js';
 import { get, post, put, patch, q, e } from '../api.js';
 import { h, cambiar, boton, campo, selector, aviso, confirmar, migas, pestanas, zonaSubida, fallo, bloque } from '../ui.js';
 import { crearReproductor } from '../reproductor/player.js';
@@ -176,6 +177,7 @@ export async function vista(el, [vid, tabInicial = 'revisar', versionInicial]) {
 
   // ------------------------------------------------------------ pedir cambios
   const pPedir = h('div', { class: 'pagina estrecha' });
+  let panelImagen = null;
   let marcadas = null;
   async function pintaPedir() {
     panel?.detener(); panel = null;
@@ -183,8 +185,12 @@ export async function vista(el, [vid, tabInicial = 'revisar', versionInicial]) {
     marcadas = new Set(pendientes.map((n) => n.id));
     const primera = !vivas().some((v) => v.modo !== 'toma');
     const zonaPanel = h('div', { class: 'col' });
-    const lista = (await get(`/api/trabajos?video=${e(vid)}`)).filter((j) => j.tipo !== 'muestra');   // las muestras van en «Estilos»
+    const todos = (await get(`/api/trabajos?video=${e(vid)}`)).filter((j) => j.tipo !== 'muestra');   // las muestras van en «Estilos»
     if (parado) return;
+    // las imágenes van aparte: pedirlas no impide pedir cambios al video
+    const lista = todos.filter((j) => j.tipo !== 'imagen');
+    const imagen = todos.find((j) => j.tipo === 'imagen' && j.estado !== 'cancelado');
+    panelImagen?.detener(); panelImagen = imagen ? panelTrabajo(imagen.id, () => refrescar().catch(fallo)) : null;
     const ocupado = lista.find((j) => activo(j) || ['pregunta', 'aprobacion'].includes(j.estado));
     const mostrar = (id) => { panel?.detener(); panel = panelTrabajo(id, () => refrescar().catch(fallo)); cambiar(zonaPanel, panel.el); };
     // al volver a pintar, el trabajo recién creado es el que está activo y se muestra solo
@@ -222,7 +228,10 @@ export async function vista(el, [vid, tabInicial = 'revisar', versionInicial]) {
             { title: 'Claude aplica todos los efectos del estilo elegido que pueda, sin preguntar' }) : null,
           h('span', { class: 'mute peq' }, 'Claude edita una copia, la aplicación valida y monta una versión nueva. Los videos anteriores no se pisan.')));
     }
-    cambiar(pPedir, formulario, zonaPanel);
+    const zonaImagen = h('div', { class: 'caja' }, h('h2', null, 'Imagen con IA'),
+      h('p', { class: 'mute peq' }, 'Codex la genera para este video. Cuando la aceptes, pídele a Claude que la ponga o añádela en «Editar capas».'),
+      h('div', { class: 'fila' }, boton('Crear imagen con IA', () => pedirImagen({ destino: 'video', video: vid }, { alCrear: pintaPedir }))), panelImagen?.el);
+    cambiar(pPedir, formulario, zonaPanel, zonaImagen);
     const ver = ocupado || lista[0];
     if (ver) mostrar(ver.id);
   }
@@ -330,7 +339,7 @@ export async function vista(el, [vid, tabInicial = 'revisar', versionInicial]) {
     sinVideo.hidden = !(id === 'revisar' && !vivas().length);
     if (id === 'revisar') { revisor.hidden = !vivas().length; if (version) { pintaPistas(); R.ir(R.S.f); } }
     else R.pausa();
-    if (id !== 'pedir') { panel?.detener(); panel = null; }
+    if (id !== 'pedir') { panel?.detener(); panel = null; panelImagen?.detener(); panelImagen = null; }
     if (id !== 'historial') { panelHist?.detener(); panelHist = null; }
     if (id === 'pedir') pintaPedir().catch(fallo);
     if (id === 'montaje') pintaMontaje();
@@ -384,5 +393,5 @@ export async function vista(el, [vid, tabInicial = 'revisar', versionInicial]) {
   if (tabInicial === 'capas') elegirTab('capas');
   pintaNotas();
 
-  return () => { parado = true; removeEventListener('keydown', teclado); removeEventListener('resize', medir); panel?.detener(); panelHist?.detener(); editor.detener(); muestras.detener(); R.destruir(); };
+  return () => { parado = true; removeEventListener('keydown', teclado); removeEventListener('resize', medir); panel?.detener(); panelImagen?.detener(); panelHist?.detener(); editor.detener(); muestras.detener(); R.destruir(); };
 }

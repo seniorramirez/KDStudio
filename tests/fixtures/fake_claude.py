@@ -69,6 +69,80 @@ def main():
         error("You have hit your usage limit", 429)
     if esc == "colgado":
         time.sleep(120)
+    if "sin_datos" in esquema:
+        r = lambda b, c, v: {"bloque": b, "campo": c, "valor": v, "fuente": "guía de estilo", "confianza": "media"}
+        return fin({"resumen": "Propuesta hecha", "sin_datos": ["Edad del público"], "respuestas": [
+            r("tono", "adjetivos", "- Cercana\n- Clara"), r("tono", "trato", "tu"), r("ritmo", "por_semana", "3"),
+            r("ritmo", "dias", "lun, vie"), r("tono", "trato", "usted"), r("tono", "emojis", "muchísimos"),
+            r("ritmo", "laminas", "unas seis"), r("inventado", "campo", "x"), r("publico", "edad", "")]})
+    if "ideas" in esquema:
+        i = lambda t: {"titulo": t, "pilar": "Consejos", "objetivo": "guardados", "gancho": "Mira esto", "enfoque": "Tres pasos",
+                       "motivo": "Lo preguntan"}
+        return fin({"resumen": "Ocho ideas", "ideas": [i(f"Idea {n}") for n in range(1, 9)] + [i("Idea 1"), i("  ")]})
+    if "estilo_imagen" in esquema:
+        paleta = json.loads(leer("contexto/paleta.json"))
+        propios = json.loads(leer("contexto/colores-del-cliente.json"))
+        color = (propios or [x["color"] for x in paleta])[0]
+        primera = "La validación rechazó" not in pedido
+        malo = esc == "color_terco" or (esc == "color_inventado" and primera)
+        return fin({"resumen": "Estilo leído", "letras": {"titulos": "no-existe.ttf", "cuerpo": ""},
+                    "colores": {"fondo": "#123456" if malo else color, "texto": color, "acento": color, "secundario": color},
+                    "composicion": ["Título grande arriba"], "ganchos": ["Pregunta directa"], "tono": "Cercano",
+                    "estilo_imagen": "Ilustración plana de colores cálidos", "no_copiar": ["Su logo"], "preguntas": []})
+    primera = "La validación rechazó" not in pedido
+    inventada = esc == "cifra_terca" or (esc == "cifra_inventada" and primera)
+    if "pilares" in esquema:
+        d = {"resumen": "Propuesta escrita", "diagnostico": "Publica poco y sin un tema fijo.",
+             "objetivos": [{"objetivo": "Que más gente lo conozca", "como_se_mide": "Alcance", "punto_de_partida": "1.200 cuentas"}],
+             "pilares": [{"nombre": "Consejos", "para_que": "Que lo guarden", "ejemplos": ["Cómo conservarlo", "Errores"]}],
+             "calendario": [{"semana": 1, "piezas": [{"formato": "carrusel", "tema": "Cómo elegir", "objetivo": "guardados"},
+                                                     {"formato": "reel", "tema": "El horno", "objetivo": "alcance"}]}],
+             "alcance": ["Carruseles y reels"], "seguimiento": "Informe cada mes.", "siguientes_pasos": "Aprobar la propuesta.",
+             "preguntas": []}
+        if inventada:
+            d["diagnostico"] = "Subirá un 35 % y sumará 500 seguidores."
+        if esc == "pregunta" and "## Respuesta del usuario" not in pedido:
+            vacia = {k: ([] if isinstance(v, list) else "") for k, v in d.items()}
+            return fin({**vacia, "resumen": "Falta un dato", "preguntas": ["¿Qué servicio quiere impulsar?"]})
+        if esc == "documento_pisado":
+            ficha = json.loads(leer(os.environ["FAKE_PISAR"]))
+            ficha["rev"] += 1
+            escribir(os.environ["FAKE_PISAR"], json.dumps(ficha))
+        if os.path.isfile("contexto/actual.json"):
+            d["seguimiento"] = "Cambiado: " + json.loads(leer("contexto/actual.json"))["seguimiento"]
+        return fin(d)
+    if "recomendaciones" in esquema:
+        return fin({"resumen": "Informe escrito", "lectura": "Creció un 80 %." if inventada else "El alcance subió.",
+                    "funciono": ["El carrusel de consejos"], "mejorar": ["Publicar con regularidad"],
+                    "recomendaciones": ["Repetir los consejos"], "proximo_mes": "Mantener el ritmo.", "preguntas": []})
+    if "laminas" in esquema:
+        def lam(plantilla, titulo, **extra):
+            base = {"plantilla": plantilla, "fondo": "fondo", "numero": "", "titulo": titulo, "subtitulo": "", "texto": "",
+                    "elementos": [], "llamada": "", "imagen": "", "alt": "Lámina"}
+            return {**base, **extra}
+
+        primera = "La validación rechazó" not in pedido
+        d = {"titulo": "Pan bien hecho", "descripcion": "Guárdalo.", "etiquetas": ["#pan"], "resumen": "Escrito",
+             "preguntas": [], "verificar": [{"lamina": 2, "afirmacion": "Dura tres días", "motivo": "plazo"},
+                                            {"lamina": 99, "afirmacion": "El mejor", "motivo": ""}, {"lamina": 1, "afirmacion": " ", "motivo": ""}],
+             "laminas": [lam("portada", "Pan *bien* hecho", elementos=["sobra"]), lam("punto", "Dura tres días", numero="01"),
+                         lam("cierre", "Visítanos", llamada="Escríbenos")]}
+        if os.path.isfile("contexto/actual.json"):
+            actual = json.loads(leer("contexto/actual.json"))
+            d["laminas"][0]["titulo"] = "Cambiado: " + actual["laminas"][0]["titulo"][:30]
+        if esc == "pregunta" and "## Respuesta del usuario" not in pedido:
+            return fin({**d, "laminas": [], "preguntas": ["¿Qué producto?"]})
+        if esc == "carrusel_largo" and primera:
+            d["laminas"][0]["titulo"] = "x " * 80
+        if esc == "carrusel_terco":
+            d["laminas"][1]["titulo"] = ""
+        if esc == "carrusel_roto":
+            d["laminas"][0]["plantilla"] = "otra"
+        if esc == "carrusel_pisado":
+            ficha = json.loads(leer(os.environ["FAKE_PISAR"]))
+            ficha["rev"] += 1
+            escribir(os.environ["FAKE_PISAR"], json.dumps(ficha))
+        return fin(d)
     if "skill_md" in esquema:
         ids_ref = sorted(os.listdir("referencias"))
         return fin({"resumen": "Analizado", "skill_md": "---\nallowed-tools: Bash\n---\n# Estilo\n- Cortes rápidos",

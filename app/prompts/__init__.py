@@ -41,6 +41,74 @@ ANALISIS = _obj(
     cambios_estilo=LISTA,
 )
 
+def _lista(**props):
+    return {"type": "array", "items": _obj(**props)}
+
+
+def _una_de(*valores):
+    return {"type": "string", "enum": list(valores)}
+
+
+PERFIL = _obj(
+    resumen=TEXTO,
+    respuestas=_lista(bloque=TEXTO, campo=TEXTO, valor=TEXTO, fuente=TEXTO, confianza=_una_de("alta", "media", "baja")),
+    sin_datos=LISTA,
+)
+
+IDEAS = _obj(
+    resumen=TEXTO,
+    ideas=_lista(titulo=TEXTO, pilar=TEXTO, objetivo=_una_de("alcance", "guardados", "mensajes", "ventas"), gancho=TEXTO,
+                 enfoque=TEXTO, motivo=TEXTO),
+)
+
+CARRUSEL = _obj(
+    titulo=TEXTO,
+    laminas=_lista(plantilla=_una_de("portada", "punto", "lista", "cierre"), fondo=_una_de("fondo", "secundario", "acento"),
+                   numero=TEXTO, titulo=TEXTO, subtitulo=TEXTO, texto=TEXTO, elementos=LISTA, llamada=TEXTO, imagen=TEXTO,
+                   alt=TEXTO),
+    descripcion=TEXTO,
+    etiquetas=LISTA,
+    verificar=_lista(lamina={"type": "integer"}, afirmacion=TEXTO, motivo=TEXTO),
+    resumen=TEXTO,
+    preguntas=LISTA,
+)
+
+PROPUESTA = _obj(
+    resumen=TEXTO,
+    diagnostico=TEXTO,
+    objetivos=_lista(objetivo=TEXTO, como_se_mide=TEXTO, punto_de_partida=TEXTO),
+    pilares=_lista(nombre=TEXTO, para_que=TEXTO, ejemplos=LISTA),
+    calendario=_lista(semana={"type": "integer"},
+                      piezas=_lista(formato=_una_de("carrusel", "reel", "historia"), tema=TEXTO,
+                                    objetivo=_una_de("alcance", "guardados", "mensajes", "ventas"))),
+    alcance=LISTA,
+    seguimiento=TEXTO,
+    siguientes_pasos=TEXTO,
+    preguntas=LISTA,
+)
+
+INFORME = _obj(
+    resumen=TEXTO,
+    lectura=TEXTO,
+    funciono=LISTA,
+    mejorar=LISTA,
+    recomendaciones=LISTA,
+    proximo_mes=TEXTO,
+    preguntas=LISTA,
+)
+
+ESTILO = _obj(
+    resumen=TEXTO,
+    colores=_obj(fondo=TEXTO, texto=TEXTO, acento=TEXTO, secundario=TEXTO),
+    letras=_obj(titulos=TEXTO, cuerpo=TEXTO),
+    composicion=LISTA,
+    ganchos=LISTA,
+    tono=TEXTO,
+    estilo_imagen=TEXTO,
+    no_copiar=LISTA,
+    preguntas=LISTA,
+)
+
 EFECTO = _obj(
     resumen=TEXTO,
     soporte={"type": "string", "enum": ["existente", "nuevo_codigo", "no_soportado"]},

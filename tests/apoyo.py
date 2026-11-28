@@ -13,6 +13,7 @@ from app.config import Config
 from app.herramientas import Herramientas
 
 FALSO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "fake_claude.py")
+FALSO_CODEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "fake_codex.py")
 
 AJUSTAR = '''import argparse, json, os, shutil
 ap = argparse.ArgumentParser()
@@ -162,6 +163,8 @@ class Entorno:
         config.datos["espacio"] = os.path.join(self.dir, "espacio")
         config.datos["motores"]["descargandolo"] = {"skill": skill, "python": sys.executable}
         config.datos["claude"].update(ruta=[sys.executable, FALSO], minutos_max=2)
+        config.datos["codex"].update(ruta=[sys.executable, FALSO_CODEX], minutos_max=2)
+        os.environ["CODEX_HOME"] = os.path.join(self.dir, "codex-home")
         self.app = Aplicacion(config)
 
     def importar(self, carpeta, motor="descargandolo"):

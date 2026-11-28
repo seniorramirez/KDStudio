@@ -7,6 +7,7 @@ export const ESTADOS = {
   en_cola: ['En cola', 'azul'], ejecutando: ['Trabajando', 'azul'], pregunta: ['Necesita tu respuesta', 'amar'], aprobacion: ['Espera tu aprobación', 'amar'],
   listo: ['Listo', 'ok'], error: ['Error', 'mal'], cancelado: ['Cancelado', ''], interrumpido: ['Interrumpido', 'mal'], deshecho: ['Deshecho', ''],
 };
+const DOCUMENTOS = ['propuesta', 'informe'];
 export const activo = (j) => ['en_cola', 'ejecutando'].includes(j.estado);
 export const chipEstado = (estado) => h('span', { class: 'chip ' + (ESTADOS[estado]?.[1] || '') }, ESTADOS[estado]?.[0] || estado);
 
@@ -72,7 +73,17 @@ export function panelTrabajo(id, alTerminar = () => {}) {
         return h('div', { class: 'item fila' }, h('span', { class: 'esp' }, t), b);
       })));
     }
-    if (j.estado === 'aprobacion' && j.esperando === 'previa') {
+    if (j.estado === 'aprobacion' && j.esperando === 'imagen') {
+      const otra = h('textarea', { rows: 3, maxLength: 1500, value: j.pedido, 'aria-label': 'Descripción de la imagen' });
+      partes.push(h('div', { class: 'col' }, h('h3', null, '¿Usar esta imagen?'),
+        h('img', { class: 'imagen-ia', alt: 'Imagen generada', src: `/api/trabajos/${e(id)}/imagen` }),
+        h('div', { class: 'fila' }, boton('Usar esta imagen', orden('aprobar'), { class: 'pri' }), boton('Descartar', orden('rechazar'), { class: 'peligro' })),
+        h('details', null, h('summary', null, 'Corregir la descripción y generar otra'), h('div', { class: 'col' }, otra, h('div', { class: 'fila' }, boton('Descartar y generar otra', async () => {
+          await post(`/api/trabajos/${e(id)}/rechazar`);
+          await post('/api/trabajos', { tipo: 'imagen', destino: j.destino, cliente: j.cliente, carrusel: j.carrusel, lamina: j.lamina, video: j.video, referencia: j.referencia, pedido: otra.value });
+          await reanudar(); alTerminar();
+        }))))));
+    } else if (j.estado === 'aprobacion' && j.esperando === 'previa') {
       partes.push(h('div', { class: 'col' }, h('h3', null, 'Vista previa en baja calidad'),
         h('video', { class: 'previa', controls: true, playsInline: true, preload: 'metadata', src: `/api/trabajos/${e(id)}/previa` }),
         h('div', { class: 'fila' }, boton('Montar en calidad final', orden('aprobar'), { class: 'pri' }), boton('Descartar estos cambios', orden('rechazar'), { class: 'peligro' }))));
@@ -90,7 +101,7 @@ export function panelTrabajo(id, alTerminar = () => {}) {
       partes.push(h('div', { class: 'col' }, t, h('div', { class: 'fila' }, boton('Responder', async () => { if (!t.value.trim()) return aviso('Escribe la respuesta', 'amar'); await orden('responder', { texto: t.value })(); }, { class: 'pri' }))));
     }
     const botones = [];
-    if (activo(j) || ['pregunta', 'aprobacion'].includes(j.estado)) botones.push(boton('Cancelar', orden('cancelar'), { class: 'peligro' }));
+    if ((activo(j) || ['pregunta', 'aprobacion'].includes(j.estado)) && j.esperando !== 'imagen') botones.push(boton('Cancelar', orden('cancelar'), { class: 'peligro' }));
     if (['error', 'cancelado', 'interrumpido'].includes(j.estado) && j.etapa < j.etapas.length) botones.push(boton('Reintentar', orden('reintentar'), { class: 'pri' }));
     if (j.video && j.aplicado && ['listo', 'error', 'cancelado', 'interrumpido'].includes(j.estado)) {
       botones.push(boton('Deshacer cambios', async () => {
@@ -110,6 +121,12 @@ export function panelTrabajo(id, alTerminar = () => {}) {
       partes.push(detalle);
     }
     if (j.tipo === 'analizar' && j.estado === 'listo') botones.push(h('a', { class: 'boton', href: `#/cliente/${j.cliente}/skill` }, 'Revisar el estilo'));
+    if (j.tipo === 'carrusel' && j.carrusel && j.estado === 'listo' && !location.hash.startsWith(`#/carrusel/${j.cliente}/${j.carrusel}`)) {
+      botones.push(h('a', { class: 'boton pri', href: `#/carrusel/${j.cliente}/${j.carrusel}` }, 'Revisar el carrusel'));
+    }
+    if (DOCUMENTOS.includes(j.tipo) && j.documento && j.estado === 'listo' && !location.hash.startsWith(destino(j))) {
+      botones.push(h('a', { class: 'boton pri', href: destino(j) }, j.tipo === 'informe' ? 'Revisar el informe' : 'Revisar la propuesta'));
+    }
     partes.push(h('div', { class: 'fila' }, botones));
     cambiar(controles, partes);
   }
@@ -167,7 +184,13 @@ export function vigilarBarra(barra, indicadorBoton) {
 }
 
 export function destino(j) {
+  if (j.tipo === 'imagen') return j.destino === 'video' ? `#/video/${j.video}/pedir` : `#/carrusel/${j.cliente}/${j.carrusel}`;
+  if (j.tipo === 'estilo_carrusel') return `#/cliente/${j.cliente}/carruseles/estilo`;
   if (j.video) return `#/video/${j.video}/${j.tipo === 'muestra' ? 'estilos' : 'pedir'}`;
   if (j.tipo === 'preparar_ref') return `#/cliente/${j.cliente}/referencias`;
+  if (j.tipo === 'perfil_ia') return `#/cliente/${j.cliente}/perfil`;
+  if (j.tipo === 'carrusel' && j.carrusel) return `#/carrusel/${j.cliente}/${j.carrusel}`;
+  if (j.tipo === 'carrusel' || j.tipo === 'ideas') return `#/cliente/${j.cliente}/carruseles`;
+  if (DOCUMENTOS.includes(j.tipo)) return j.documento ? `#/documento/${j.cliente}/${j.tipo}/${j.documento}` : `#/cliente/${j.cliente}/crecimiento/${j.tipo}s`;
   return `#/cliente/${j.cliente}/skill`;
 }

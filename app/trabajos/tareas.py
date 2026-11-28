@@ -16,7 +16,7 @@ from ..medios import ingesta
 from ..motores.base import Paso
 from ..util import (ErrorUsuario, ahora, confinar, copiar, correr, guardar_json, guardar_texto, hoy, huella, leer_json,
                     leer_texto, slug)
-from . import pasos, preparacion
+from . import pasos, preparacion, tareas_carrusel, tareas_crecimiento, tareas_estilo, tareas_imagen
 from .historial import ACTIVOS
 
 REGLAS_NOMBRE = "estilo/Reglas-de-estilo.md"
@@ -61,8 +61,10 @@ con el contrato `escena({...}, (MG) => (t) => {...})`.""",
 }
 
 
-class Tareas:
-    def __init__(self, alm, puente, historial):
+class Tareas(tareas_carrusel.TareasCarrusel, tareas_crecimiento.TareasCrecimiento, tareas_estilo.TareasEstilo,
+             tareas_imagen.TareasImagen):
+    def __init__(self, alm, puente, historial, codex):
+        self.codex = codex
         self.alm = alm
         self.puente = puente
         self.historial = historial
@@ -177,6 +179,18 @@ class Tareas:
             cliente = self.alm.cliente(d.get("cliente"))
             ficha = referencias.leer(cliente, d.get("referencia"))
             base.update(referencia=ficha["id"], objetivo=f"ref:{ficha['id']}", etapas=["preparar"], titulo=f"Preparar {ficha['nombre']}")
+        elif tipo in tareas_carrusel.TIPOS:
+            cliente = self.alm.cliente(d.get("cliente"))
+            base.update(self.preparar_ia(cliente, d, pedido))
+        elif tipo in tareas_crecimiento.TIPOS:
+            cliente = self.alm.cliente(d.get("cliente"))
+            base.update(self.preparar_crecimiento(cliente, d, pedido))
+        elif tipo in tareas_estilo.TIPOS:
+            cliente = self.alm.cliente(d.get("cliente"))
+            base.update(self.preparar_estilo(cliente, d))
+        elif tipo in tareas_imagen.TIPOS:
+            cliente, datos = self.preparar_imagen(d, pedido)
+            base.update(datos)
         else:
             raise ErrorUsuario("Tipo de trabajo desconocido")
         base.update(cliente=cliente["id"], cliente_nombre=cliente["nombre"])
@@ -190,7 +204,7 @@ class Tareas:
         return job
 
     def _encolar(self, job):
-        self.cola.encolar(job["id"], "medios" if job["tipo"] == "preparar_ref" else "ia")
+        self.cola.encolar(job["id"], {"preparar_ref": "medios", "imagen": "codex"}.get(job["tipo"], "ia"))
 
     def cancelar(self, jid):
         with self.candado:
@@ -284,6 +298,10 @@ class Tareas:
             job["estado"] = "deshecho"
             self.historial.guardar(job)
             self.historial.evento(jid, {"tipo": "info", "texto": "Cambios deshechos. El video generado queda marcado como descartado."})
+
+    @staticmethod
+    def error_ia(tipo, mensaje):
+        return ErrorClaude(tipo, mensaje)
 
     # ------------------------------------------------------------------ ejecución
     def ejecutar(self, jid):
